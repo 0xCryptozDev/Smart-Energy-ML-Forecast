@@ -28,7 +28,17 @@ PAYLOAD_HOURS = 24
 EXPECTED_HOURLY = [0.5 + 0.1 * i for i in range(PAYLOAD_HOURS)]
 EXPECTED_DAILY = [10.0, 20.0]
 
-HOURLY_FEATURE_NAMES = ["irradiation", "ambient_temperature", "hour"]
+# ✅ feature schema รายชั่วโมงจริงจาก artifact ของทีม A (model_version "xgboost-v1")
+# — stub ใช้ชุดเดียวกันเพื่อจับ drift ระหว่าง backend ↔ artifact ในอนาคต
+HOURLY_FEATURE_NAMES = [
+    "shortwave_radiation_wm2",
+    "temperature_2m_c",
+    "hour_sin",
+    "hour_cos",
+    "day_sin",
+    "day_cos",
+]
+# ⚠️ ฝั่งรายวันยังไม่มี artifact จริง (รอทีม B) — ใช้ชื่อสมมติเดิมใน stub
 DAILY_FEATURE_NAMES = ["daily_irradiation", "day_of_year"]
 
 

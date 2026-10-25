@@ -39,7 +39,7 @@ Request body (Pydantic: `ForecastRequest`):
 | Field | Type | Constraints | คำอธิบาย |
 |---|---|---|---|
 | `province_code` | string | ความยาว 2, ต้องมีใน `/locations` | รหัสจังหวัด เช่น `"10"` |
-| `system_capacity_kwp` | number | > 0 | กำลังติดตั้ง (kWp) — เก็บเป็น metadata ของ run ยังไม่ใช้เป็น feature ทำนาย (§19 rule 8: ต้องมีหลักฐานข้อมูลฝึกรองรับก่อน) |
+| `system_capacity_kwp` | number | > 0; ถ้า artifact metadata ประกาศ `supported_capacity_kwp` (list) ค่าที่ไม่อยู่ใน list จะถูกตีกลับ 422 | กำลังติดตั้ง (kWp) — เก็บเป็น metadata ของ run ยังไม่ใช้เป็น feature ทำนาย (§19 rule 8) — **artifact ปัจจุบันยังไม่ประกาศ `supported_capacity_kwp` (รอทีม A) จึงยังผ่านแค่ > 0** |
 | `forecast_days` | integer | 1–7 (default 3) | จำนวนวันพยากรณ์ล่วงหน้า (ขอบเขต Open-Meteo) |
 
 Response `200` (Pydantic: `ForecastResponse`):
@@ -49,7 +49,7 @@ Response `200` (Pydantic: `ForecastResponse`):
   "forecast_id": "1",
   "province": "กรุงเทพมหานคร",
   "system_capacity_kwp": 5.0,
-  "model_version": "xgb-v1",
+  "model_version": "xgboost-v1",
   "timezone": "Asia/Bangkok",
   "hourly": [
     {"time": "2026-10-24T11:00:00+07:00", "power_kw": 3.1, "energy_kwh": 3.1}
@@ -72,11 +72,26 @@ Response `200` (Pydantic: `ForecastResponse`):
 - `hourly[].energy_kwh` — ใส่ค่าเดียวกับ `power_kw` ของแถวเดียวกัน (identity mapping
   ของ output เดียวกัน ไม่มีการคำนวณเพิ่ม) — **semantics สุดท้ายรอทีม A/B ยืนยัน**
 - `hourly[].time` / `daily[].date` — Asia/Bangkok (`+07:00`) แปลงจาก UTC ของ Open-Meteo
+- `model_version` — เวอร์ชันของ artifact; ปัจจุบัน artifact รายชั่วโมงจริงคือ
+  `"xgboost-v1"` (ทีม A) · ถ้า hourly/daily ต่างเวอร์ชันกัน แสดงเป็น `"<hourly>|<daily>"`
 - `recommended_hours` — จัดอันดับจากผลรายชั่วโมง **ชุดเดียวกัน** กับที่อยู่ใน response ·
   1 ช่วงไม่ข้ามวันที่ (แบ่งที่เที่ยงคืน) · `end` เป็น exclusive end และอาจเป็น
   `"24:00"` (ISO 8601 = สิ้นวัน) เมื่อช่วงจบที่ชั่วโมง 23:00 — **frontend ควรแสดง
   start–end ต่อกันตามปกติ ไม่ต้อง sort ใหม่**
-- `model_version` — เวอร์ชันของ artifact; ถ้า hourly/daily ต่างเวอร์ชันกัน แสดงเป็น `"<hourly>|<daily>"`
+
+### ข้อจำกัดของโมเดลรายชั่วโมง (จาก metadata ของ artifact ทีม A — แสดง/อ้างอิงใน disclaimer)
+
+- โมเดลฝึกจากข้อมูล **โรงไฟฟ้า utility-scale ในอินเดีย** (Kaggle) — target คือ
+  ค่าเฉลี่ยของ `sum(AC_POWER)` รายชั่วโมง ผลทำนายจึงเป็น **สเกลโรงไฟฟ้า** ไม่สะท้อน
+  สเกลบ้านเรือนหรือขนาด kWp ที่ผู้ใช้กรอก (MAE บน test set ≈ 846 kW)
+- **ห้ามคูณ/ย่อสเกลตาม kWp** — โมเดลทำนายเฉพาะสเกลโรงที่ฝึกเท่านั้น
+  (`capacity_limitation` ใน metadata) · การรองรับ kWp เฉพาะรอทีม A ประกาศ
+  `supported_capacity_kwp` ใน metadata แล้ว backend จะบังคับเป็น 422 อัตโนมัติ
+- **Domain shift**: feature ตอน train มาจาก sensor ของโรงไฟฟ้า ส่วน inference ใช้
+  Open-Meteo — นิยาม/หน่วยอาจไม่เท่ากันจริง (เช่น IRRADIATION ของ Kaggle เทียบ
+  shortwave_radiation W/m²) ตามข้อจำกัดใน `docs/evaluation.md`
+- `hour_sin/cos`, `day_sin/cos` ที่ backend สร้างให้ inference คำนวณจาก **เวลาท้องถิ่น
+  Asia/Bangkok (+07:00)** ตาม metadata ของ artifact (ไม่ใช่ UTC ของ Open-Meteo)
 
 ## GET /api/v1/forecasts
 
@@ -92,7 +107,7 @@ Response `200`:
       "province": "กรุงเทพมหานคร",
       "province_code": "10",
       "system_capacity_kwp": 5.0,
-      "model_version": "xgb-v1",
+      "model_version": "xgboost-v1",
       "status": "completed",
       "weather_source": "open-meteo",
       "created_at": "2026-10-26T00:27:41+07:00"
@@ -120,7 +135,7 @@ Response `200` (คืนลิสต์ว่างได้ถ้ายัง�
   "models": [
     {
       "model_name": "xgboost",
-      "model_version": "xgb-v1",
+      "model_version": "xgboost-v1",
       "mae": 0.42,
       "rmse": 0.61,
       "r2": 0.88,
@@ -175,14 +190,32 @@ Error ทุกกรณีเป็น JSON รูปแบบเดียว: 
 - Database: `forecast_runs` + `forecast_hourly` + `forecast_daily` (kWh รายวัน trace
   กลับถึงโมเดลรายวันได้) ตาม §6.4/§13/§19
 
-## สิ่งที่รอยืนยันจากทีม A/B (ข้อสมมติในโค้ดปัจจุบัน)
+## สถานะการยืนยัน feature schema (แหล่งความจริง = `feature_names` ใน artifact)
 
-- ชื่อ feature ↔ ตัวแปร Open-Meteo: `ambient_temperature → temperature_2m`,
-  `irradiation → shortwave_radiation` (แก้ได้ที่ `OPEN_METEO_FEATURE_MAP` ใน
-  `backend/app/services/weather.py`) — **รอยืนยันหน่วย/นิยาม IRRADIATION จาก docs/dataset.md**
-- นิยาม daily features: `daily_irradiation` = ผลรวม irradiation ต่อวัน, feature อื่น = ค่าเฉลี่ย
-  (แก้ได้ที่ `DAILY_SUM_KEYWORDS` / `DAILY_AGG_OVERRIDE`) — รอยืนยัน label รายวันจาก B1
-- semantics ของ `hourly[].energy_kwh` — รอยืนยันจาก A/B
+### ✅ รายชั่วโมง — ยืนยันแล้วจาก artifact จริง (ทีม A, model_version "xgboost-v1")
+
+- `shortwave_radiation_wm2` ← Open-Meteo `shortwave_radiation` ตรง ๆ
+  (**W/m² อยู่แล้ว ไม่ต้องแปลงหน่วย** — ทีม A จัดการหน่วยฝั่ง train แล้ว)
+- `temperature_2m_c` ← Open-Meteo `temperature_2m` ตรง ๆ (°C)
+- `hour_sin`/`hour_cos` = sin/cos(2π·hour/24) และ `day_sin`/`day_cos` =
+  sin/cos(2π·day_of_year/365) — คำนวณจาก **เวลาท้องถิ่น Asia/Bangkok (+07:00)**
+  ไม่ใช่ UTC (ตาม metadata ของ artifact)
+- ชื่อสมมติเดิม (`irradiation`, `ambient_temperature`, `hour`) ถูกตัดออกจาก
+  เส้นทางรายชั่วโมงแล้ว — backend ผูก builder กับ `feature_names` ของ artifact
+  เป็น single source of truth
+
+### ⚠️ รายวัน — ยังรอทีม B (ยังไม่มี artifact จริง)
+
+- นิยาม daily features: `daily_irradiation` = ผลรวม irradiation ต่อวัน, feature อื่น =
+  ค่าเฉลี่ย (แก้ได้ที่ `DAILY_SUM_KEYWORDS` / `DAILY_AGG_OVERRIDE` ใน
+  `backend/app/services/weather.py`) — ยังเป็นข้อสมมติ รอยืนยัน label รายวันจาก B1
+
+### ⚠️ รออื่น ๆ
+
+- `supported_capacity_kwp` ใน metadata (ทีม A จะประกาศ) — ประกาศแล้ว backend บังคับ
+  capacity เป็น 422 อัตโนมัติ (metadata-driven, ไม่เดา list เอง)
+- semantics ของ `hourly[].energy_kwh` — รอ PM/ทีม A/B ตัดสิน (ตอนนี้ = identity mapping
+  ของ `power_kw`)
 
 ---
 อิงจาก `Project.md` §12 และ §19 · อัปเดตตรงกับโค้ดจริงแล้ว (backend branch `jarukit`)

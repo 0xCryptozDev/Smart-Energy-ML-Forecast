@@ -296,6 +296,52 @@ def test_post_forecast_rejects_invalid_body(client) -> None:
 
 
 # ---------------------------------------------------------------------------
+# (4b) capacity validation ตาม metadata ของ artifact (§19 rule 8, metadata-driven)
+# ---------------------------------------------------------------------------
+
+
+def test_post_forecast_capacity_rejected_when_metadata_declares_list(
+    client, monkeypatch
+) -> None:
+    """ถ้า artifact metadata มี supported_capacity_kwp → ค่านอก list ต้อง 422"""
+    from app.main import app
+
+    service = app.state.forecasting
+    monkeypatch.setitem(service.hourly.metadata, "supported_capacity_kwp", [5.0, 10.0])
+    monkeypatch.setitem(
+        service.hourly.metadata,
+        "capacity_limitation",
+        "trained on utility-scale plants only",
+    )
+
+    rejected = client.post(
+        "/api/v1/forecasts",
+        json={**PROVINCE_BKK, "system_capacity_kwp": 3.0},
+    )
+    assert rejected.status_code == 422
+    assert "3.0" in rejected.json()["detail"]
+    assert "utility-scale plants only" in rejected.json()["detail"]
+
+    accepted = client.post(
+        "/api/v1/forecasts",
+        json={**PROVINCE_BKK, "system_capacity_kwp": 5.0},
+    )
+    assert accepted.status_code == 200
+
+
+def test_post_forecast_capacity_passes_when_metadata_has_no_list(client) -> None:
+    """สถานะปัจจุบัน: metadata ยังไม่มี supported_capacity_kwp → ผ่านแค่ >0 (ไม่เดา list เอง)"""
+    from app.main import app
+
+    assert "supported_capacity_kwp" not in app.state.forecasting.hourly.metadata
+    response = client.post(
+        "/api/v1/forecasts",
+        json={**PROVINCE_BKK, "system_capacity_kwp": 99.0},
+    )
+    assert response.status_code == 200
+
+
+# ---------------------------------------------------------------------------
 # (5) GET /forecasts pagination + GET by id อ่านกลับได้ตรง + 404
 # ---------------------------------------------------------------------------
 

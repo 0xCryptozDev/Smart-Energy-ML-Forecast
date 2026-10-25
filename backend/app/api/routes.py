@@ -123,6 +123,34 @@ def _model_version(service: ForecastingService) -> str:
     return hourly_version if hourly_version == daily_version else f"{hourly_version}|{daily_version}"
 
 
+def _validate_capacity_against_metadata(service: ForecastingService, capacity_kwp: float) -> None:
+    """ตรวจ system_capacity_kwp กับ metadata ของ artifact (§19 rule 8) — metadata-driven
+
+    - ถ้า artifact metadata มี `supported_capacity_kwp` (list ของ kWp ที่มีหลักฐาน
+      ข้อมูลฝึกรองรับ) → capacity ที่ไม่อยู่ใน list ตอบ 422 พร้อมข้อความข้อจำกัด
+      (`capacity_limitation`) — ระบบไม่เดา list เอง
+    - ถ้ายังไม่มี key นี้ (สถานะปัจจุบันของ artifact รายชั่วโมง ทีม A จะประกาศภายหลัง)
+      → ผ่านเงื่อนไข >0 ของ Pydantic ตามเดิม
+    """
+    metadata = service.hourly.metadata if service.hourly is not None else {}
+    supported = metadata.get("supported_capacity_kwp")
+    if supported:
+        supported_values = [float(value) for value in supported]
+        if float(capacity_kwp) not in supported_values:
+            limitation = str(metadata.get("capacity_limitation") or "").strip()
+            detail = (
+                f"system_capacity_kwp {capacity_kwp} is not supported. "
+                f"Supported values (from the model artifact metadata): {supported_values}."
+            )
+            if limitation:
+                detail = f"{detail} Limitation: {limitation}"
+            raise HTTPException(
+                status_code=422,  # Unprocessable Content (FastAPI ใช้เลขเดียวกับ validation error)
+                detail=detail,
+            )
+    # ยังไม่มี supported_capacity_kwp ใน metadata → ไม่เดา list เอง (รอทีม A ประกาศ)
+
+
 def _require_loaded_service(http_request: Request) -> ForecastingService:
     """ดึง forecasting service จาก app.state — ถ้า artifact ไม่พร้อม → 503 (§19 rule 2)"""
     service: ForecastingService | None = getattr(http_request.app.state, "forecasting", None)
@@ -169,6 +197,10 @@ async def create_forecast(
     """
     service = _require_loaded_service(http_request)
     assert service.hourly is not None and service.daily is not None
+
+    # 0. ตรวจ capacity กับ metadata ของ artifact (§19 rule 8 — metadata-driven,
+    #    ตอนนี้ artifact ยังไม่มี supported_capacity_kwp จึงผ่านแค่ >0 รอทีม A ประกาศ)
+    _validate_capacity_against_metadata(service, request.system_capacity_kwp)
 
     # 1. ตรวจ province_code กับ static locations (404 ถ้าไม่พบ)
     location = _find_province(request.province_code)

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
+import numpy as np
 import pandas as pd
 
 logger = logging.getLogger("backend.weather")
@@ -52,22 +53,45 @@ class FeatureBuildError(RuntimeError):
 
 
 # ---------------------------------------------------------------------------
-# Feature mapping — ⚠️ ข้อสมมติที่ยังต้องยืนยัน
+# Feature mapping — ✅ ฝั่ง "รายชั่วโมง" ยืนยันแล้วจาก artifact จริงของทีม A
 # ---------------------------------------------------------------------------
-# ชื่อ feature (ฝั่ง artifact/ชุดข้อมูล) → ตัวแปร Open-Meteo
-# ⚠️ ชื่อแมปด้านล่างยังเป็น "ข้อสมมติ" — รอยืนยันชื่อคอลัมน์จริงจาก
-#    docs/dataset.md (ทีม A/B: AMBIENT_TEMPERATURE / IRRADIATION หน่วยและนิยาม)
-#    เมื่อยืนยันแล้วให้แก้เฉพาะ dict นี้ ไม่ต้องแก้ logic อื่น
-OPEN_METEO_FEATURE_MAP: dict[str, str] = {
-    "ambient_temperature": "temperature_2m",
+# ✅ ยืนยันแล้ว (artifact รายชั่วโมง, model_version "xgboost-v1", ทีม A/kanakarn):
+#    feature_names จริง = ["shortwave_radiation_wm2", "temperature_2m_c",
+#    "hour_sin", "hour_cos", "day_sin", "day_cos"]
+#    - shortwave_radiation_wm2 = ค่า Open-Meteo shortwave_radiation ตรง ๆ
+#      (หน่วย W/m² ตรงกันอยู่แล้ว — ทีม A จัดการหน่วยฝั่ง train เรียบร้อย
+#      **ห้ามแปลงหน่วยซ้ำ**)
+#    - temperature_2m_c = temperature_2m ตรง ๆ (°C)
+#    - hour_sin/cos, day_sin/cos = sin/cos(2π·hour/24), sin/cos(2π·day_of_year/365)
+#      **คำนวณจากเวลาท้องถิ่น Asia/Bangkok (+07:00) ไม่ใช่ UTC** (ตาม metadata
+#      ของ artifact: inference ต้องใช้ feature เวลาท้องถิ่นของจุดพยากรณ์)
+CONFIRMED_FEATURE_ALIASES: dict[str, str] = {
+    "shortwave_radiation_wm2": "shortwave_radiation",
+    "temperature_2m_c": "temperature_2m",
+}
+
+# ⚠️ ยังเป็น "ข้อสมมติ" เฉพาะฝั่งรายวัน (schema จริงรอทีม B) — ฝั่งรายชั่วโมง
+#    ไม่อ้างถึงชื่อเหล่านี้แล้ว เมื่อทีม B ยืนยัน schema ให้ย้ายขึ้น CONFIRMED
+#    หรือลบทิ้งตามที่ artifact ระบุ
+ASSUMED_FEATURE_ALIASES: dict[str, str] = {
     "irradiation": "shortwave_radiation",
+    "ambient_temperature": "temperature_2m",
     "relative_humidity_2m": "relative_humidity_2m",
     "wind_speed_10m": "wind_speed_10m",
 }
 
-# Time features ที่สร้างได้จากคอลัมน์ time (UTC) ของ Open-Meteo โดยตรง
+# ตัวแปร confirmed ชนะเสมอกรณีชื่อทับกัน
+OPEN_METEO_FEATURE_MAP: dict[str, str] = {**ASSUMED_FEATURE_ALIASES, **CONFIRMED_FEATURE_ALIASES}
+
+# Time/cyclical features — **คำนวณจากเวลาท้องถิ่น Asia/Bangkok เสมอ**
+# (build_feature_data ส่ง bangkok_time เข้ามา ไม่ใช่คอลัมน์ UTC ของ payload)
 TIME_FEATURE_BUILDERS: dict[str, Callable[[pd.Series], pd.Series]] = {
-    "hour": lambda ts: ts.dt.hour,
+    # ✅ ยืนยันแล้วจาก artifact รายชั่วโมง (สูตรตาม metadata ของทีม A)
+    "hour_sin": lambda ts: np.sin(2 * np.pi * ts.dt.hour / 24),
+    "hour_cos": lambda ts: np.cos(2 * np.pi * ts.dt.hour / 24),
+    "day_sin": lambda ts: np.sin(2 * np.pi * ts.dt.day_of_year / 365),
+    "day_cos": lambda ts: np.cos(2 * np.pi * ts.dt.day_of_year / 365),
+    # ⚠️ ชื่อ time feature เรียบ ๆ ยังเป็นข้อสมมติของฝั่งรายวัน (รอทีม B)
     "day_of_year": lambda ts: ts.dt.day_of_year,
     "month": lambda ts: ts.dt.month,
     "day": lambda ts: ts.dt.day,
@@ -230,8 +254,14 @@ def _payload_hourly_frame(payload: dict[str, Any]) -> pd.DataFrame:
     return frame
 
 
-def _resolve_hourly_feature(name: str, frame: pd.DataFrame) -> pd.Series:
-    """หาค่าคอลัมน์ feature รายชั่วโมงจาก mapping / time features — ไม่ได้ก็ raise"""
+def _resolve_hourly_feature(
+    name: str, frame: pd.DataFrame, local_time: pd.Series
+) -> pd.Series:
+    """หาค่าคอลัมน์ feature รายชั่วโมงจาก mapping / time features — ไม่ได้ก็ raise
+
+    `local_time` คือเวลาท้องถิ่น Asia/Bangkok (tz-aware) — time/cyclical feature
+    ทุกตัวคำนวณจากตัวแปรนี้ ไม่ใช่คอลัมน์ time (UTC) ของ payload
+    """
     if name in OPEN_METEO_FEATURE_MAP:
         variable = OPEN_METEO_FEATURE_MAP[name]
         if variable not in frame.columns:
@@ -241,7 +271,7 @@ def _resolve_hourly_feature(name: str, frame: pd.DataFrame) -> pd.Series:
             )
         return frame[variable]
     if name in TIME_FEATURE_BUILDERS:
-        return TIME_FEATURE_BUILDERS[name](frame["time"]).astype(float)
+        return TIME_FEATURE_BUILDERS[name](local_time).astype(float)
     raise FeatureBuildError(
         f"Cannot build hourly feature '{name}' from the Open-Meteo payload. "
         "Add a mapping in app/services/weather.py OPEN_METEO_FEATURE_MAP "
@@ -267,8 +297,9 @@ def build_feature_data(
 ) -> WeatherFeatureData:
     """แปลง payload Open-Meteo เป็น features ครบ hourly/daily + เวลา/วันที่ที่ align กัน
 
-    - hourly: 1 แถวต่อชั่วโมง คอลัมน์ตาม `hourly_feature_names` (แมปจาก
-      OPEN_METEO_FEATURE_MAP หรือคำนวณ time feature จากคอลัมน์ time ที่เป็น UTC)
+    - hourly: 1 แถวต่อชั่วโมง คอลัมน์ตาม `hourly_feature_names` — แมปจาก
+      OPEN_METEO_FEATURE_MAP หรือคำนวณ time/cyclical feature จาก **เวลาท้องถิ่น
+      Asia/Bangkok** (ตาม metadata ของ artifact รายชั่วโมง ไม่ใช่ UTC ของ payload)
     - daily: 1 แถวต่อวันตาม Asia/Bangkok (group จากชั่วโมง) — feature ที่ขึ้นต้น
       ด้วย "daily_" จะรวมจากค่ารายชั่วโมง (ผลรวม/ค่าเฉลี่ยตามกติกา) ส่วน time
       feature (เช่น day_of_year) ใช้ค่าจากวันนั้น
@@ -282,13 +313,15 @@ def build_feature_data(
     """
     frame = _payload_hourly_frame(payload)
 
+    # เวลาท้องถิ่น Asia/Bangkok — ใช้ทั้ง time/cyclical feature และการ group รายวัน
+    bangkok_time = frame["time"].dt.tz_convert(f"+{BANGKOK_UTC_OFFSET_HOURS:02d}:00")
+
     # ---- hourly frame ----
     hourly_frame = pd.DataFrame(index=frame.index)
     for name in hourly_feature_names:
-        hourly_frame[name] = _resolve_hourly_feature(name, frame)
+        hourly_frame[name] = _resolve_hourly_feature(name, frame, bangkok_time)
 
     # ---- daily frame (group ตามวันที่ Asia/Bangkok) ----
-    bangkok_time = frame["time"].dt.tz_convert(f"+{BANGKOK_UTC_OFFSET_HOURS:02d}:00")
     day_keys = bangkok_time.dt.date.tolist()
     sorted_days = sorted(set(day_keys))  # แหล่งลำดับวันที่ที่เดียวของทั้งระบบ
     daily_frame = pd.DataFrame(index=sorted_days)
@@ -334,7 +367,7 @@ def _aggregate_daily_feature(
         # ชื่อตรงกับตัวแปร Open-Meteo → ค่าเฉลี่ยรายวัน
         base, agg = name, "mean"
 
-    source = _resolve_hourly_feature(base, frame)
+    source = _resolve_hourly_feature(base, frame, bangkok_time)
     grouped = source.groupby(day_keys)
     if agg == "sum":
         result = grouped.sum()

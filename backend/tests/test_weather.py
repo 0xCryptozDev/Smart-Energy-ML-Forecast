@@ -4,6 +4,7 @@
 """
 
 import httpx
+import numpy as np
 import pytest
 
 from app.services import weather as weather_service
@@ -15,6 +16,7 @@ from app.services.weather import (
     clear_weather_cache,
     fetch_hourly_forecast,
 )
+from tests.conftest import HOURLY_FEATURE_NAMES as CONFTEST_HOURLY_FEATURE_NAMES
 from tests.conftest import make_weather_payload
 
 
@@ -59,28 +61,64 @@ def test_fetch_caches_by_location_and_days() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_build_feature_frames_matches_requested_schema() -> None:
+def test_build_feature_frames_matches_real_artifact_schema() -> None:
+    """schema จริงจาก artifact ทีม A — ตรวจทั้งชื่อคอลัมน์และค่าตามสูตรใน metadata"""
     hourly_frame, daily_frame = build_feature_frames(
         make_weather_payload(),
-        ["irradiation", "ambient_temperature", "hour"],
+        CONFTEST_HOURLY_FEATURE_NAMES,
         ["daily_irradiation", "day_of_year"],
     )
-    assert list(hourly_frame.columns) == ["irradiation", "ambient_temperature", "hour"]
+    assert list(hourly_frame.columns) == CONFTEST_HOURLY_FEATURE_NAMES
     assert len(hourly_frame) == 24
-    # mapping: irradiation ← shortwave_radiation, ambient_temperature ← temperature_2m
-    assert hourly_frame["irradiation"].tolist() == pytest.approx(
-        make_weather_payload()["hourly"]["shortwave_radiation"]
+
+    # radiation ผ่านตรง ๆ (W/m² อยู่แล้ว ห้ามแปลงหน่วยซ้ำ)
+    radiation = make_weather_payload()["hourly"]["shortwave_radiation"]
+    assert hourly_frame["shortwave_radiation_wm2"].tolist() == pytest.approx(radiation)
+    # temperature ผ่านตรง ๆ (°C)
+    assert hourly_frame["temperature_2m_c"].tolist() == pytest.approx(
+        make_weather_payload()["hourly"]["temperature_2m"]
     )
-    assert hourly_frame["hour"].tolist() == list(range(24))
+
+    # cyclical time features คำนวณจากเวลาท้องถิ่น +07:00 (UTC h → local (h+7)%24)
+    local_hours = [(h + 7) % 24 for h in range(24)]
+    assert hourly_frame["hour_sin"].tolist() == pytest.approx(
+        np.sin(2 * np.pi * np.array(local_hours) / 24)
+    )
+    assert hourly_frame["hour_cos"].tolist() == pytest.approx(
+        np.cos(2 * np.pi * np.array(local_hours) / 24)
+    )
+    # วันที่ 2026-10-25 = day_of_year 298 (17 ชม.แรกของ payload), 10-26 = 299
+    local_doy = [298] * 17 + [299] * 7
+    assert hourly_frame["day_sin"].tolist() == pytest.approx(
+        np.sin(2 * np.pi * np.array(local_doy) / 365)
+    )
+    assert hourly_frame["day_cos"].tolist() == pytest.approx(
+        np.cos(2 * np.pi * np.array(local_doy) / 365)
+    )
 
     # 1 แถวต่อวันตาม Asia/Bangkok: 17 ชม.แรก = 2026-10-25, 7 ชม.ท้าย = 2026-10-26
     assert len(daily_frame) == 2
-    assert daily_frame["day_of_year"].tolist() == [298, 299]  # 25 และ 26 ต.ค.
-    # daily_irradiation = ผลรวม irradiation ของวัน (ไม่ใช่ค่าเฉลี่ย)
-    radiation = make_weather_payload()["hourly"]["shortwave_radiation"]
+    assert daily_frame["day_of_year"].tolist() == [298, 299]
+    # daily_irradiation = ผลรวม irradiation ของวัน (ไม่ใช่ค่าเฉลี่ย) — ยังเป็นสมมติฝั่ง daily
     assert daily_frame["daily_irradiation"].tolist() == pytest.approx(
         [sum(radiation[:17]), sum(radiation[17:])]
     )
+
+
+def test_cyclical_time_features_use_bangkok_local_time_not_utc() -> None:
+    """17:00 UTC = 00:00 ของวันถัดไปแบบ +07 → hour_sin=0, hour_cos=1
+
+    (ถ้าคำนวณจาก UTC จะได้ hour=17 ไม่ตรง metadata ของ artifact)
+    """
+    payload = make_weather_payload()
+    hourly_frame, _ = build_feature_frames(
+        payload, ["hour_sin", "hour_cos"], ["day_of_year"]
+    )
+    assert hourly_frame["hour_sin"].iloc[17] == pytest.approx(0.0, abs=1e-9)
+    assert hourly_frame["hour_cos"].iloc[17] == pytest.approx(1.0)
+    # ข้ามเที่ยงคืน local แล้ว day_sin/cos เปลี่ยนวัน (298 → 299) ตามเวลาท้องถิ่น
+    _, daily_frame = build_feature_frames(payload, ["hour_sin"], ["day_of_year"])
+    assert daily_frame["day_of_year"].tolist() == [298, 299]
 
 
 def test_daily_dates_stay_aligned_when_payload_is_unsorted() -> None:
@@ -96,7 +134,7 @@ def test_daily_dates_stay_aligned_when_payload_is_unsorted() -> None:
         payload["hourly"][key] = [payload["hourly"][key][i] for i in order]
 
     data = build_feature_data(
-        payload, ["irradiation", "hour"], ["daily_irradiation", "day_of_year"]
+        payload, ["shortwave_radiation_wm2", "hour_sin"], ["daily_irradiation", "day_of_year"]
     )
 
     assert data.daily_dates == [dt.date(2026, 10, 25), dt.date(2026, 10, 26)]
