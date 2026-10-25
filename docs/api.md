@@ -50,6 +50,7 @@
 - `power_kw` และ `energy_kwh` ต้องมาจาก `predict()` ของ artifact รายชั่วโมงและรายวัน **แยกกัน** พร้อม `model_version`
 - หาก model artifact หาย/เสีย ต้องตอบ error ชัดเจน — **ห้าม fallback เป็นสูตรหรือค่า mock** (`Project.md` §19)
 - เก็บ `prediction_timestamp`, `weather_source`, input feature snapshot กับผลพยากรณ์ทุกครั้ง
+- Note: Database design (§13) เพิ่มตาราง `forecast_daily` (`forecast_run_id`, `date`, `predicted_energy_kwh`) แยกผลโมเดลรายวันออกจาก `forecast_hourly` ตาม §6.4/§19 — ค่า kWh ต้อง trace กลับถึงโมเดลรายวันได้
 
 ## TODO
 

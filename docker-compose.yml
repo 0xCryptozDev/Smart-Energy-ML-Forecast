@@ -29,7 +29,9 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://postgres:postgres@db:5432/solar_forecast}
       OPEN_METEO_BASE_URL: ${OPEN_METEO_BASE_URL:-https://api.open-meteo.com/v1/forecast}
-      MODEL_ARTIFACTS_DIR: ${MODEL_ARTIFACTS_DIR:-/app/ml_artifacts}
+      # ตั้งค่าคงที่เป็น path ใน container (host ./ml/artifacts ถูก mount ไว้ที่ /app/ml_artifacts)
+      # ห้ามดึงจาก ${MODEL_ARTIFACTS_DIR} เพราะค่านั้นเป็น path ฝั่ง host ใช้ตอนรันนอก compose เท่านั้น
+      MODEL_ARTIFACTS_DIR: /app/ml_artifacts
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Bangkok}
     ports:
       - "8000:8000"

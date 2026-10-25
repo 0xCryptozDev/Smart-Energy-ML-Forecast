@@ -3,8 +3,9 @@ import { getModelMetrics } from '../services/api.js'
 
 /**
  * Model Evaluation (Project.md §10.3)
- * Stub: เรียก GET /api/v1/models/metrics ได้แล้ว แต่ backend ยังไม่พร้อม
- * จึงแสดง empty state จนกว่าจะมีข้อมูลจริง — ห้ามใส่ค่า MAE/RMSE/R² ปลอม
+ * เรียก GET /api/v1/models/metrics จริงทุกครั้งที่เปิดหน้า — ไม่มีค่า MAE/RMSE/R² ปลอม
+ * ตอนนี้ backend ยังเป็น stub ตอบ 501 จึงแสดง error alert แทนตาราง
+ * และจะแสดง empty state ก็ต่อเมื่อ API ตอบสำเร็จแต่ list ว่าง
  */
 export default function ModelEvaluation() {
   const [metrics, setMetrics] = useState([])

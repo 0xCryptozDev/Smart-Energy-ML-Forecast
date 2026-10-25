@@ -18,8 +18,15 @@ export default function HourlyChart({ data = [] }) {
   }
 
   const points = data.map((row) => ({
-    // TODO: จัดรูปเวลาเป็น Asia/Bangkok ให้สวยงามขึ้นเมื่อตกลง format กับ backend
-    label: typeof row.time === 'string' ? row.time.slice(11, 16) : '',
+    // แปลงเวลาเป็น Asia/Bangkok เสมอ (Project.md §5.3) รองรับทั้ง ISO UTC และ +07:00
+    label:
+      typeof row.time === 'string'
+        ? new Date(row.time).toLocaleTimeString('th-TH', {
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZone: 'Asia/Bangkok',
+          })
+        : '',
     powerKw: row.power_kw,
   }))
 

@@ -10,12 +10,19 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import api_router
 from app.services.forecasting import ForecastingService
 
 logger = logging.getLogger("backend")
 logging.basicConfig(level=logging.INFO)
+
+# Origins ของ frontend (React + Vite dev server) — browser ยิงข้าม origin ตรงเข้า backend
+FRONTEND_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
 
 
 @asynccontextmanager
@@ -42,6 +49,14 @@ app = FastAPI(
         "(Random Forest / XGBoost artifacts ที่ฝึกจริงเท่านั้น)"
     ),
     lifespan=lifespan,
+)
+
+# อนุญาต frontend dev server (Vite) เรียก API ข้าม origin
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=FRONTEND_ORIGINS,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 

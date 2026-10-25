@@ -3,8 +3,9 @@ import { getForecastHistory } from '../services/api.js'
 
 /**
  * Forecast History (Project.md §10.2)
- * Stub: พร้อมเรียก getForecastHistory() แล้ว แต่ยังไม่มี backend จริง
- * จึงแสดง empty state “ยังไม่มีข้อมูล” จนกว่า API จะพร้อม — ห้ามใส่ข้อมูลปลอม
+ * เรียก getForecastHistory() จริงทุกครั้งที่เปิดหน้า — ไม่มีข้อมูลปลอม
+ * ตอนนี้ backend ยังเป็น stub ตอบ 501 จึงแสดง error alert แทนตาราง
+ * และจะแสดง empty state “ยังไม่มีข้อมูล” ก็ต่อเมื่อ API ตอบสำเร็จแต่ list ว่าง
  */
 export default function History() {
   const [items, setItems] = useState([])
