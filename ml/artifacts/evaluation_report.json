@@ -1,0 +1,110 @@
+{
+  "task": "hourly_power_kw",
+  "model_version": "xgboost-v1",
+  "selected_model": "xgboost",
+  "validation_mae": {
+    "random_forest": 896.33,
+    "xgboost": 846.0,
+    "baseline_climatology": 1462.7
+  },
+  "features": [
+    "shortwave_radiation_wm2",
+    "temperature_2m_c",
+    "hour_sin",
+    "hour_cos",
+    "day_sin",
+    "day_cos"
+  ],
+  "split": "time-based 60/20/20 ตามวัน (ไม่สุ่ม)",
+  "results": {
+    "baseline_climatology": {
+      "test": {
+        "mae_kw": 1647.77,
+        "rmse_kw": 3113.14,
+        "r2": 0.7784,
+        "nmae": 0.3202
+      },
+      "test_plant_4135001.0": {
+        "mae_kw": 1180.38,
+        "rmse_kw": 2218.6,
+        "r2": 0.9159,
+        "nmae": 0.1973
+      },
+      "test_plant_4136001.0": {
+        "mae_kw": 2115.17,
+        "rmse_kw": 3802.77,
+        "r2": 0.4759,
+        "nmae": 0.4908
+      },
+      "test_night": {
+        "mae_kw": 46.01,
+        "rmse_kw": 152.44,
+        "r2": 0.7919,
+        "nmae": 0.3658
+      },
+      "night_max_pred_kw": 1232.54
+    },
+    "random_forest": {
+      "test": {
+        "mae_kw": 714.17,
+        "rmse_kw": 1608.11,
+        "r2": 0.9409,
+        "nmae": 0.1388
+      },
+      "test_plant_4135001.0": {
+        "mae_kw": 670.1,
+        "rmse_kw": 1301.6,
+        "r2": 0.971,
+        "nmae": 0.112
+      },
+      "test_plant_4136001.0": {
+        "mae_kw": 758.24,
+        "rmse_kw": 1864.91,
+        "r2": 0.8739,
+        "nmae": 0.1759
+      },
+      "test_night": {
+        "mae_kw": 5.7,
+        "rmse_kw": 25.95,
+        "r2": 0.994,
+        "nmae": 0.0453
+      },
+      "night_max_pred_kw": 1748.01
+    },
+    "xgboost": {
+      "test": {
+        "mae_kw": 632.79,
+        "rmse_kw": 1537.29,
+        "r2": 0.946,
+        "nmae": 0.123
+      },
+      "test_plant_4135001.0": {
+        "mae_kw": 696.07,
+        "rmse_kw": 1680.02,
+        "r2": 0.9517,
+        "nmae": 0.1164
+      },
+      "test_plant_4136001.0": {
+        "mae_kw": 569.51,
+        "rmse_kw": 1379.88,
+        "r2": 0.931,
+        "nmae": 0.1321
+      },
+      "test_night": {
+        "mae_kw": 18.98,
+        "rmse_kw": 27.28,
+        "r2": 0.9933,
+        "nmae": 0.1509
+      },
+      "night_max_pred_kw": 1632.5
+    }
+  },
+  "dataset": {
+    "rows": 1346,
+    "plants": [
+      4135001,
+      4136001
+    ]
+  },
+  "generated_at": "2026-10-25T16:31:35.838663+00:00"
+}
