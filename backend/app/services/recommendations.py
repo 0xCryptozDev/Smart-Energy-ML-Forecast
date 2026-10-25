@@ -59,6 +59,8 @@ def _group_consecutive(
     """จัดกลุ่มชั่วโมงที่ติดกัน (ต่างกัน 1 ชั่วโมง) เป็นช่วง HH:MM-HH:MM
 
     ใช้เฉพาะค่า time/power_kw ที่ได้จากผลพยากรณ์ ไม่คำนวณค่าผลิตใหม่
+    ช่วงที่ข้ามเที่ยงคืนจะถูก **แบ่งเป็น 2 ช่วง** (start/end เป็น HH:MM ของวันเดียวกัน
+    ไม่งั้นจะได้ "23:00"–"01:00" ที่ดูกลับด้าน)
     """
     from datetime import datetime, timedelta
 
@@ -68,11 +70,15 @@ def _group_consecutive(
     def flush() -> None:
         if len(current) >= min_consecutive:
             start_dt = datetime.fromisoformat(current[0]["time"])
-            end_dt = datetime.fromisoformat(current[-1]["time"]) + timedelta(hours=1)
+            last_dt = datetime.fromisoformat(current[-1]["time"])
+            end_dt = last_dt + timedelta(hours=1)
+            # end เป็น exclusive end — ถ้า +1 ชม. ข้ามเที่ยงคืน ใช้ "24:00" (ISO 8601)
+            # แทน "00:00" เพื่อไม่ให้ end ดูเล็กกว่า start
+            end = "24:00" if end_dt.date() != last_dt.date() else end_dt.strftime("%H:%M")
             windows.append(
                 {
                     "start": start_dt.strftime("%H:%M"),
-                    "end": end_dt.strftime("%H:%M"),
+                    "end": end,
                 }
             )
         current.clear()
@@ -81,7 +87,8 @@ def _group_consecutive(
         if current:
             prev_dt = datetime.fromisoformat(current[-1]["time"])
             curr_dt = datetime.fromisoformat(pred["time"])
-            if curr_dt - prev_dt != timedelta(hours=1):
+            # ต่างเวลาไม่ใช่ 1 ชั่วโมง หรือข้ามวันใหม่ → เริ่มช่วงใหม่ (กัน window ข้ามเที่ยงคืน)
+            if curr_dt - prev_dt != timedelta(hours=1) or curr_dt.date() != prev_dt.date():
                 flush()
         current.append(pred)
     flush()

@@ -9,17 +9,43 @@
 | GET    | /api/v1/forecasts/{id}       | ดูผลพยากรณ์ตาม ID             | FR-10 |
 | GET    | /api/v1/models/metrics       | แสดงผลประเมินโมเดล             | FR-11 |
 
-สถานะ scaffold: endpoint พยากรณ์/ประวัติยังเป็น stub (501 Not Implemented)
-ยกเว้น /locations ที่อ่านจากไฟล์ static JSON ได้ทันที (ไม่มีการสร้างค่าพยากรณ์)
+ข้อบังคับ (Project.md §19): ค่า kW/kWh ทุกค่าต้องมาจาก predict() ของ artifact
+ที่โหลดจริง — route นี้ทำหน้าที่ orchestrate เท่านั้น (เรียก weather → build
+features → predict → เรียงลำดับผล → บันทึก DB) **ไม่มี** การคำนวณ/แต่งค่าพยากรณ์
 """
 
+import functools
 import json
 import logging
+from collections.abc import Generator
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import exc as sqlalchemy_exc
+from sqlalchemy.orm import Session, joinedload
 
-from app.schemas.forecast import ForecastRequest
+from app.db.models import (
+    ForecastDaily,
+    ForecastHourly,
+    ForecastRun,
+    Location,
+    ModelMetrics,
+    SolarSystemConfig,
+)
+from app.db.session import get_session_factory
+from app.schemas.forecast import (
+    DailyPrediction,
+    ForecastRequest,
+    ForecastResponse,
+    HourlyPrediction,
+    Recommendation,
+)
+from app.services import recommendations as recommendations_service
+from app.services import weather as weather_service
+from app.services.forecasting import ForecastingService, ModelArtifactError
+from app.services.weather import FeatureBuildError, WeatherServiceError
 
 logger = logging.getLogger("backend.api")
 
@@ -28,13 +54,35 @@ api_router = APIRouter(prefix="/api/v1")
 # ไฟล์รายชื่อจังหวัด (ข้อมูล static ที่ตรวจสอบได้ ไม่ใช่ค่าพยากรณ์)
 _LOCATIONS_FILE = Path(__file__).resolve().parent.parent / "data" / "locations_th.json"
 
+# Asia/Bangkok (UTC+7, ไม่มี daylight saving) — เก็บ DB เป็น UTC แสดงผลเป็น +07:00
+BANGKOK_TZ = timezone(timedelta(hours=7))
 
-@api_router.get("/locations", tags=["locations"])
-def list_locations() -> dict:
-    """รายชื่อจังหวัดและพิกัดที่ระบบรองรับ (FR-01)
 
-    อ่านจาก app/data/locations_th.json (พิกัดจริงของจังหวัด)
-    """
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def db_session() -> Generator[Session, None, None]:
+    """FastAPI dependency เหมือน get_db แต่แปลง error การเชื่อมต่อ/ตั้งค่าเป็น 503"""
+    try:
+        factory = get_session_factory()
+    except (RuntimeError, sqlalchemy_exc.SQLAlchemyError) as exc:
+        logger.error("Database is unavailable: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database is unavailable",
+        ) from exc
+    db = factory()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+@functools.lru_cache(maxsize=1)
+def _load_locations() -> tuple[dict[str, Any], ...]:
+    """อ่านรายชื่อจังหวัดจาก static JSON (cache ไว้ใน process)"""
     if not _LOCATIONS_FILE.exists():
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -42,25 +90,42 @@ def list_locations() -> dict:
         )
     with _LOCATIONS_FILE.open(encoding="utf-8") as f:
         locations = json.load(f)
-    return {"locations": locations, "count": len(locations)}
+    return tuple(locations)
 
 
-@api_router.post("/forecasts", tags=["forecasts"])
-def create_forecast(request: ForecastRequest, http_request: Request) -> dict:
-    """สร้างผลพยากรณ์กำลังผลิตรายชั่วโมง (kW) และพลังงานรายวัน (kWh) (FR-03, FR-04, FR-05)
+def _find_province(province_code: str) -> dict[str, Any]:
+    """หาจังหวัดตามรหัส — ไม่พบ → 404 (input จากภายนอกต้อง validate เสมอ)"""
+    for location in _load_locations():
+        if str(location.get("province_code")) == province_code:
+            return location
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"Unknown province_code '{province_code}' — see GET /api/v1/locations",
+    )
 
-    ขั้นตอนที่ต้องทำ (ยังไม่ implement):
-      1. เรียก Open-Meteo ด้วย services.weather (timeout + error handling)
-      2. แปลงข้อมูลอากาศเป็น feature ที่ตรงกับตอน train
-      3. เรียก predict() ของโมเดลรายชั่วโมง → kW, โมเดลรายวัน → kWh (แยกกัน, §19 rule 1)
-      4. เรียงลำดับผลรายชั่วโมงเป็นคำแนะนำช่วงเวลา (services.recommendations)
-      5. บันทึก forecast run ลง PostgreSQL
 
-    **ห้าม** คำนวณค่าพยากรณ์ด้วยสูตร/ค่า mock — ถ้า model artifact ไม่พร้อม
-    ต้องตอบ error อย่างชัดเจน
-    """
-    # ตรวจสถานะโมเดลก่อน เพื่อ fail อย่างชัดเจนแทนการส่งค่าจากสูตร
-    service = getattr(http_request.app.state, "forecasting", None)
+def _to_bangkok(value: datetime) -> datetime:
+    """แปลง timestamp เป็น Asia/Bangkok (+07:00) — ค่า naive ถือว่าเป็น UTC (วิธีเก็บใน DB)"""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(BANGKOK_TZ)
+
+
+def _iso_bangkok(value: datetime) -> str:
+    return _to_bangkok(value).isoformat()
+
+
+def _model_version(service: ForecastingService) -> str:
+    """model_version ของ run — สองโมเดลต่างเวอร์ชันกันให้ระบุทั้งคู่ (trace กลับได้)"""
+    assert service.hourly is not None and service.daily is not None
+    hourly_version = service.hourly.model_version
+    daily_version = service.daily.model_version
+    return hourly_version if hourly_version == daily_version else f"{hourly_version}|{daily_version}"
+
+
+def _require_loaded_service(http_request: Request) -> ForecastingService:
+    """ดึง forecasting service จาก app.state — ถ้า artifact ไม่พร้อม → 503 (§19 rule 2)"""
+    service: ForecastingService | None = getattr(http_request.app.state, "forecasting", None)
     if service is None or not service.loaded:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -70,37 +135,428 @@ def create_forecast(request: ForecastRequest, http_request: Request) -> dict:
                 "formula/mock predictions (Project.md §19)."
             ),
         )
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="POST /forecasts is not implemented yet (scaffold)",
+    return service
+
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+
+
+@api_router.get("/locations", tags=["locations"])
+def list_locations() -> dict:
+    """รายชื่อจังหวัดและพิกัดที่ระบบรองรับ (FR-01)
+
+    อ่านจาก app/data/locations_th.json (พิกัดจริงของจังหวัด)
+    """
+    locations = _load_locations()
+    return {"locations": list(locations), "count": len(locations)}
+
+
+@api_router.post("/forecasts", tags=["forecasts"], response_model=ForecastResponse)
+async def create_forecast(
+    request: ForecastRequest, http_request: Request, db: Session = Depends(db_session)
+) -> ForecastResponse:
+    """สร้างผลพยากรณ์กำลังผลิตรายชั่วโมง (kW) และพลังงานรายวัน (kWh) (FR-03, FR-04, FR-05)
+
+    ลำดับการทำงาน: ตรวจจังหวัด → เรียก Open-Meteo (cache/TTL) → แปลงเป็น feature
+    ตาม schema ของ artifact → predict() สองโมเดลแยกกัน (§19 rule 1) →
+    คำแนะนำชั่วโมงจากผลชุดเดียวกัน → บันทึกลง DB (run + hourly + daily)
+
+    ค่าผิดพลาดที่เป็นไปได้: 404 จังหวัดไม่พบ · 502 อากาศล่ม/ข้อมูลไม่ครบ ·
+    503 artifact/DB ไม่พร้อม · 500 feature schema ไม่ตรง artifact — **ไม่มี**
+    fallback เป็นสูตร/ค่า mock ในทุกกรณี (§19 rule 2)
+    """
+    service = _require_loaded_service(http_request)
+    assert service.hourly is not None and service.daily is not None
+
+    # 1. ตรวจ province_code กับ static locations (404 ถ้าไม่พบ)
+    location = _find_province(request.province_code)
+
+    # 2. เรียก Open-Meteo (TTL cache ภายใน) — ล่ม/ข้อมูลไม่ครบ → 502 ไม่มี fallback
+    try:
+        payload = await weather_service.fetch_hourly_forecast(
+            latitude=float(location["latitude"]),
+            longitude=float(location["longitude"]),
+            forecast_days=request.forecast_days,
+        )
+    except WeatherServiceError as exc:
+        logger.error("Weather service failed for %s: %s", request.province_code, exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Weather service error: {exc}",
+        ) from exc
+
+    # 3. แปลง payload เป็น feature DataFrame ตาม feature schema ที่ artifact แนบมา
+    #    (ไม่รวม system_capacity_kwp — §19 rule 8: ใช้ capacity เป็น feature ต้องมี
+    #    หลักฐานข้อมูลฝึกรองรับก่อน จึงเก็บไว้เฉพาะ metadata/config)
+    #    parse payload "ครั้งเดียว" — เวลา/วันที่ที่ได้รับประกันว่า align กับแถว feature
+    try:
+        features = weather_service.build_feature_data(
+            payload,
+            service.hourly.feature_names,
+            service.daily.feature_names,
+        )
+    except WeatherServiceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Weather service error: {exc}",
+        ) from exc
+    except FeatureBuildError as exc:
+        logger.error("Feature build failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
+    hourly_features = features.hourly
+    daily_features = features.daily
+    hourly_times = features.hourly_times
+    daily_dates = features.daily_dates
+
+    # 4. ตรวจจำนวนแถว feature กับเวลา/วันที่ (ป้องกันการ align ผิดโดยไม่รู้ตัว)
+    if len(hourly_times) != len(hourly_features) or len(daily_dates) != len(daily_features):
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Feature row count mismatch against weather payload — refusing to align rows arbitrarily",
+        )
+
+    # 5. predict() ของสองโมเดล **แยกกัน** — kW จากโมเดลรายชั่วโมง, kWh จากโมเดลรายวัน
+    try:
+        hourly_pred = service.predict_hourly(hourly_features)
+        daily_pred = service.predict_daily(daily_features)
+    except ModelArtifactError as exc:
+        logger.error("Artifact not usable during prediction: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Model artifact error: {exc}",
+        ) from exc
+    except ValueError as exc:  # feature schema mismatch จาก validate_feature_schema
+        logger.error("Feature schema mismatch: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
+
+    if len(hourly_pred) != len(hourly_times) or len(daily_pred) != len(daily_dates):
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Model prediction row count does not match feature rows — refusing to fabricate values",
+        )
+
+    # 6. สร้างผลรายชั่วโมง — ค่า power_kw เป็นค่าที่โมเดลคืน "เท่านั้น"
+    #    หมายเหตุ: energy_kwh ใส่ค่าเดียวกับ power_kw (identity mapping ของ output
+    #    เดียวกัน ไม่มีการคำนวณเพิ่ม) — semantics สุดท้ายของ energy_kwh รายชั่วโมง
+    #    รอทีม A/B ยืนยัน (ห้ามคำนวณ power × time เด็ดขาด ตาม §19 rule 1)
+    hourly_rows: list[HourlyPrediction] = [
+        HourlyPrediction(
+            time=hourly_times[i],
+            power_kw=float(hourly_pred[i]),
+            energy_kwh=float(hourly_pred[i]),  # identity mapping — รอยืนยันจาก A/B
+        )
+        for i in range(len(hourly_pred))
+    ]
+
+    # 7. ผลรายวัน — ตรงจากโมเดลรายวันโดยตรง (ห้ามรวมจากรายชั่วโมง, §19 rule 3)
+    daily_rows: list[DailyPrediction] = [
+        DailyPrediction(date=daily_dates[i], energy_kwh=float(daily_pred[i]))
+        for i in range(len(daily_pred))
+    ]
+
+    # 8. คำแนะนำชั่วโมง — จัดอันดับจากผลรายชั่วโมงชุดเดียวกันที่สร้างไว้ด้านบน (C4)
+    recommendations: list[Recommendation] = [
+        Recommendation(**item)
+        for item in recommendations_service.recommend_hours(
+            [{"time": row.time.isoformat(), "power_kw": row.power_kw} for row in hourly_rows]
+        )
+    ]
+
+    # 9. บันทึกลง DB (config + run + hourly + daily) — save ล้มเหลว → 503
+    #    (ไม่คืนผลโดยไม่บันทึก เพื่อให้ history/audit ครบถ้วน)
+    payload_hourly = payload.get("hourly") or {}
+    snapshot_hourly: list[dict[str, Any]] = [
+        {key: values[i] for key, values in payload_hourly.items()}
+        for i in range(len(payload_hourly.get("time") or []))
+    ]
+    if len(snapshot_hourly) != len(hourly_rows):
+        # misalignment ของ snapshot ต้อง fail ชัด ไม่ใช่เก็บ null เงียบ ๆ (§19 rule 3)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=(
+                "Weather snapshot rows do not align with hourly predictions — "
+                "refusing to save without complete audit data"
+            ),
+        )
+    # snapshot ของ feature รายวันที่ใช้ predict (§19 rule 3 — daily ต้อง trace กลับได้)
+    snapshot_daily: list[dict[str, float]] = [
+        {key: float(value) for key, value in daily_features.iloc[i].to_dict().items()}
+        for i in range(len(daily_rows))
+    ]
+    model_version = _model_version(service)
+    save_kwargs: dict[str, Any] = dict(
+        location=location,
+        request=request,
+        model_version=model_version,
+        hourly_rows=hourly_rows,
+        daily_rows=daily_rows,
+        snapshot_hourly=snapshot_hourly,
+        snapshot_daily=snapshot_daily,
     )
+    try:
+        try:
+            run = _save_forecast_run(db, **save_kwargs)
+        except sqlalchemy_exc.IntegrityError:
+            # race: 2 request สร้าง location เดียวกันพร้อมกัน — rollback แล้ว
+            # re-query location (อีกฝั่ง commit แล้ว) แล้วบันทึกใหม่อีกครั้งเดียว
+            db.rollback()
+            logger.warning(
+                "Concurrent location insert for province %s — retrying save once",
+                request.province_code,
+            )
+            try:
+                run = _save_forecast_run(db, **save_kwargs)
+            except sqlalchemy_exc.IntegrityError as retry_exc:
+                # ยังชนกันอีก = ปัญหาอื่นที่ไม่ใช่ DB unavailable — ห้ามตอบ 503 หลอก
+                db.rollback()
+                logger.error("Retry after concurrent location insert failed: %s", retry_exc)
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=(
+                        "Could not persist the forecast run after a concurrent "
+                        "location insert"
+                    ),
+                ) from retry_exc
+    except sqlalchemy_exc.SQLAlchemyError as exc:
+        db.rollback()
+        logger.error("Failed to persist forecast run: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Failed to persist the forecast run — forecast was not returned without a saved history",
+        ) from exc
+
+    response = ForecastResponse(
+        forecast_id=str(run.id),
+        province=str(location["province_name_th"]),
+        system_capacity_kwp=request.system_capacity_kwp,
+        model_version=model_version,
+        hourly=hourly_rows,
+        daily=daily_rows,
+        recommended_hours=recommendations,
+    )
+    logger.info(
+        "Forecast run %s created for province %s (%d hourly / %d daily rows)",
+        run.id, request.province_code, len(hourly_rows), len(daily_rows),
+    )
+    return response
+
+
+def _save_forecast_run(
+    db: Session,
+    *,
+    location: dict[str, Any],
+    request: ForecastRequest,
+    model_version: str,
+    hourly_rows: list[HourlyPrediction],
+    daily_rows: list[DailyPrediction],
+    snapshot_hourly: list[dict[str, Any]],
+    snapshot_daily: list[dict[str, float]],
+) -> ForecastRun:
+    """บันทึก config + run + hourly + daily ลง DB ใน transaction เดียว (commit ภายใน)
+
+    Raises:
+        sqlalchemy_exc.IntegrityError: เช่น race ระหว่างสร้าง location — caller
+        (create_forecast) rollback แล้ว re-query/ลองใหม่เอง
+        sqlalchemy_exc.SQLAlchemyError: error DB อื่น ๆ — caller ตอบ 503
+    """
+    location_id = _location_db_id(db, request.province_code)
+    config = SolarSystemConfig(
+        location_id=location_id,
+        capacity_kwp=request.system_capacity_kwp,
+    )
+    run = ForecastRun(
+        system_config=config,
+        model_version=model_version,
+        weather_source="open-meteo",
+        status="completed",
+    )
+    run.hourly_predictions = [
+        ForecastHourly(
+            timestamp_utc=row.time.astimezone(timezone.utc),
+            predicted_power_kw=row.power_kw,
+            # snapshot อากาศรายชั่วโมงที่ใช้เป็น feature (§19 rule 3 audit)
+            weather_snapshot_json=snapshot_hourly[i],
+        )
+        for i, row in enumerate(hourly_rows)
+    ]
+    run.daily_predictions = [
+        ForecastDaily(
+            date=row.date,
+            predicted_energy_kwh=row.energy_kwh,
+            # snapshot feature รายวันที่ใช้ predict — ทำให้ kWh trace กลับถึงโมเดลรายวันได้
+            weather_snapshot_json=snapshot_daily[i],
+        )
+        for i, row in enumerate(daily_rows)
+    ]
+    db.add(config)
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    return run
+
+
+def _location_db_id(db: Session, province_code: str) -> int:
+    """หา id ของ location ในตาราง locations — ถ้ายังไม่มีให้สร้างจาก static JSON
+
+    หมายเหตุ: ถ้า 2 request สร้างจังหวัดเดียวกันพร้อมกัน request หนึ่งจะได้
+    IntegrityError ตอน flush — caller ต้อง rollback + เรียกใหม่ (re-query
+    จะเจอแถวที่อีกฝั่ง commit ไปแล้ว)
+    """
+    existing = (
+        db.query(Location).filter(Location.province_code == province_code).one_or_none()
+    )
+    if existing is not None:
+        return int(existing.id)
+    data = _find_province(province_code)
+    row = Location(
+        province_code=str(data["province_code"]),
+        province_name_th=str(data["province_name_th"]),
+        latitude=float(data["latitude"]),
+        longitude=float(data["longitude"]),
+    )
+    db.add(row)
+    db.flush()  # ให้ได้ id ก่อนใช้เป็น FK — commit จริงที่เดียวกับ run
+    return int(row.id)
 
 
 @api_router.get("/forecasts", tags=["forecasts"])
 def list_forecasts(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(db_session),
 ) -> dict:
-    """ดูประวัติการพยากรณ์พร้อม pagination (FR-10) — stub"""
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="GET /forecasts is not implemented yet (scaffold)",
+    """ดูประวัติการพยากรณ์พร้อม pagination (FR-10)
+
+    คืน {"items": [...สรุปรัน...], "total", "page", "page_size"} — เวลาแสดงเป็น Asia/Bangkok
+    """
+    try:
+        query = (
+            db.query(ForecastRun)
+            .options(
+                # โหลด config + location แบบ join เดียว กัน N+1 ตอน access ใน items
+                joinedload(ForecastRun.system_config).joinedload(SolarSystemConfig.location)
+            )
+            .order_by(ForecastRun.id.desc())
+        )
+        total = query.count()
+        runs = query.offset((page - 1) * page_size).limit(page_size).all()
+    except sqlalchemy_exc.SQLAlchemyError as exc:
+        logger.error("Failed to list forecast runs: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database is unavailable",
+        ) from exc
+
+    items = [
+        {
+            "forecast_id": str(run.id),
+            "province": run.system_config.location.province_name_th,
+            "province_code": run.system_config.location.province_code,
+            "system_capacity_kwp": run.system_config.capacity_kwp,
+            "model_version": run.model_version,
+            "status": run.status,
+            "weather_source": run.weather_source,
+            "created_at": _iso_bangkok(run.forecast_created_at),
+        }
+        for run in runs
+    ]
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
+@api_router.get("/forecasts/{forecast_id}", tags=["forecasts"], response_model=ForecastResponse)
+def get_forecast(forecast_id: str, db: Session = Depends(db_session)) -> ForecastResponse:
+    """ดูผลพยากรณ์ตาม ID (FR-10) — สร้าง response เต็มจากข้อมูลที่บันทึกใน DB
+
+    ค่า kW/kWh ทุกค่าอ่านกลับจาก forecast_hourly / forecast_daily ที่บันทึกจาก
+    predict() ตอนสร้าง run — **ไม่** คำนวณใหม่ · ไม่พบ → 404
+    """
+    try:
+        run_id = int(forecast_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Forecast '{forecast_id}' not found",
+        ) from exc
+
+    try:
+        run = db.get(ForecastRun, run_id)
+    except sqlalchemy_exc.SQLAlchemyError as exc:
+        logger.error("Failed to load forecast run %s: %s", run_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database is unavailable",
+        ) from exc
+    if run is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Forecast '{forecast_id}' not found",
+        )
+
+    hourly_rows = sorted(run.hourly_predictions, key=lambda row: row.id)
+    daily_rows = sorted(run.daily_predictions, key=lambda row: row.id)
+
+    hourly = [
+        HourlyPrediction(
+            time=_to_bangkok(row.timestamp_utc),
+            power_kw=row.predicted_power_kw,
+            # identity mapping เดียวกับตอนสร้าง run (semantics รอทีม A/B ยืนยัน)
+            energy_kwh=row.predicted_power_kw,
+        )
+        for row in hourly_rows
+    ]
+    daily = [
+        DailyPrediction(date=row.date, energy_kwh=row.predicted_energy_kwh)
+        for row in daily_rows
+    ]
+    recommended = recommendations_service.recommend_hours(
+        [
+            {"time": _to_bangkok(row.timestamp_utc).isoformat(), "power_kw": row.predicted_power_kw}
+            for row in hourly_rows
+        ]
     )
 
-
-@api_router.get("/forecasts/{forecast_id}", tags=["forecasts"])
-def get_forecast(forecast_id: str) -> dict:
-    """ดูผลพยากรณ์ตาม ID (FR-10) — stub"""
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="GET /forecasts/{id} is not implemented yet (scaffold)",
+    return ForecastResponse(
+        forecast_id=str(run.id),
+        province=run.system_config.location.province_name_th,
+        system_capacity_kwp=run.system_config.capacity_kwp,
+        model_version=run.model_version,
+        hourly=hourly,
+        daily=daily,
+        recommended_hours=[Recommendation(**item) for item in recommended],
     )
 
 
 @api_router.get("/models/metrics", tags=["models"])
-def get_model_metrics() -> dict:
-    """แสดงผลประเมินโมเดล MAE / RMSE / R² ของ RF และ XGBoost (FR-11) — stub"""
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="GET /models/metrics is not implemented yet (scaffold)",
-    )
+def get_model_metrics(db: Session = Depends(db_session)) -> dict:
+    """แสดงผลประเมินโมเดล MAE / RMSE / R² (FR-11, §19 rule 4) — ว่างได้ถ้ายังไม่มีข้อมูล"""
+    try:
+        rows = db.query(ModelMetrics).order_by(ModelMetrics.id).all()
+    except sqlalchemy_exc.SQLAlchemyError as exc:
+        logger.error("Failed to load model metrics: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database is unavailable",
+        ) from exc
+
+    return {
+        "models": [
+            {
+                "model_name": row.model_name,
+                "model_version": row.model_version,
+                "mae": row.mae,
+                "rmse": row.rmse,
+                "r2": row.r2,
+                "test_period": row.test_period,
+                "created_at": _iso_bangkok(row.created_at) if row.created_at else None,
+            }
+            for row in rows
+        ]
+    }

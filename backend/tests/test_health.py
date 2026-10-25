@@ -27,6 +27,7 @@ def test_locations_returns_province_list() -> None:
     assert {"province_code", "province_name_th", "latitude", "longitude"} <= set(first)
 
 
-def test_forecasts_stub_returns_501() -> None:
+def test_forecasts_list_empty_without_db_override() -> None:
+    """GET /forecasts ใช้งานได้แล้ว (ตรวจรายละเอียดใน test_api_forecasts.py ด้วย sqlite)"""
     response = client.get("/api/v1/forecasts")
-    assert response.status_code == 501
+    assert response.status_code in (200, 503)  # 200 เมื่อ DB พร้อม, 503 เมื่อ DB ยังไม่ตั้งค่า

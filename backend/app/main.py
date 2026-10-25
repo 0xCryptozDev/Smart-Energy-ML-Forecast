@@ -13,6 +13,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import api_router
+from app.db.models import Base
+from app.db.session import get_engine
 from app.services.forecasting import ForecastingService
 
 logger = logging.getLogger("backend")
@@ -27,7 +29,7 @@ FRONTEND_ORIGINS = [
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """โหลด model artifacts ครั้งเดียวตอน startup (ถ้ามี)"""
+    """โหลด model artifacts และเตรียม schema ฐานข้อมูลครั้งเดียวตอน startup"""
     service = ForecastingService()
     app.state.forecasting = service
     try:
@@ -37,6 +39,14 @@ async def lifespan(app: FastAPI):
         # สถานะ loaded=False → /api/v1/forecasts จะตอบ 503 พร้อมข้อความ error ชัดเจน
         # ไม่มี fallback เป็นสูตร/ค่า mock ตาม Project.md §19
         logger.error("Failed to load model artifacts: %s", exc)
+
+    # สร้างตารางถ้ายังไม่มี — DB ล่มตอน startup ต้องไม่ทำ server ตาย
+    # (log error แล้วปล่อยให้ endpoint ที่ใช้ DB ตอบ 503 ภายหลัง)
+    try:
+        Base.metadata.create_all(get_engine())
+        logger.info("Database schema verified/created")
+    except Exception as exc:  # noqa: BLE001 - DB ล่มตอน startup ต้องไม่ crash
+        logger.error("Database initialization failed at startup: %s", exc)
     yield
     app.state.forecasting = None
 
