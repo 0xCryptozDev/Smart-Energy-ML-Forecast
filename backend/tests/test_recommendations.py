@@ -44,3 +44,18 @@ def test_recommend_hours_top_hours_capped_by_available_rows() -> None:
     result = recommend_hours(preds, top_hours=10)
     assert len(result) == 1  # ทั้ง 3 ชั่วโมงติดกัน
     assert result[0]["start"] == "01:00" and result[0]["end"] == "04:00"
+
+
+def test_recommend_hours_split_at_midnight_no_inverted_range() -> None:
+    """ช่วงข้ามเที่ยงคืนต้องแบ่ง 2 ช่วง — end ที่จบ 23:00 แสดงเป็น '24:00' ไม่ใช่ '00:00'"""
+    preds = [
+        {"time": "2026-10-25T22:00:00+07:00", "power_kw": 3.0},
+        {"time": "2026-10-25T23:00:00+07:00", "power_kw": 2.9},
+        {"time": "2026-10-26T00:00:00+07:00", "power_kw": 2.8},
+        {"time": "2026-10-26T01:00:00+07:00", "power_kw": 2.7},
+    ]
+    result = recommend_hours(preds, top_hours=4)
+    assert result == [
+        {"start": "22:00", "end": "24:00", "reason": result[0]["reason"]},
+        {"start": "00:00", "end": "02:00", "reason": result[1]["reason"]},
+    ]

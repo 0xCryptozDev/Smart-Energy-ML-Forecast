@@ -10,6 +10,7 @@ from app.services import weather as weather_service
 from app.services.weather import (
     FeatureBuildError,
     WeatherServiceError,
+    build_feature_data,
     build_feature_frames,
     clear_weather_cache,
     fetch_hourly_forecast,
@@ -80,6 +81,33 @@ def test_build_feature_frames_matches_requested_schema() -> None:
     assert daily_frame["daily_irradiation"].tolist() == pytest.approx(
         [sum(radiation[:17]), sum(radiation[17:])]
     )
+
+
+def test_daily_dates_stay_aligned_when_payload_is_unsorted() -> None:
+    """payload เวลาไม่เรียง → daily_dates กับ index ของ daily frame ต้องเป็นลำดับเดียวกันเสมอ
+
+    กันบั๊ก map kWh ผิดวันแบบเงียบ (ลำดับวันที่มาจากแหล่งเดียว: sorted)
+    """
+    import datetime as dt
+
+    payload = make_weather_payload()
+    order = list(range(10, 24)) + list(range(0, 10))  # สลับช่วงเวลาให้ไม่ sort
+    for key in payload["hourly"]:
+        payload["hourly"][key] = [payload["hourly"][key][i] for i in order]
+
+    data = build_feature_data(
+        payload, ["irradiation", "hour"], ["daily_irradiation", "day_of_year"]
+    )
+
+    assert data.daily_dates == [dt.date(2026, 10, 25), dt.date(2026, 10, 26)]
+    assert list(data.daily.index) == data.daily_dates
+    # ผลรวมต่อวันยังถูกต้องแม้ payload ไม่เรียง (group ตามวันที่ ไม่ใช่ตำแหน่งแถว)
+    radiation = make_weather_payload()["hourly"]["shortwave_radiation"]
+    assert data.daily["daily_irradiation"].tolist() == pytest.approx(
+        [sum(radiation[:17]), sum(radiation[17:])]
+    )
+    # hourly_times ตรงจำนวนแถว hourly เสมอ
+    assert len(data.hourly_times) == 24
 
 
 def test_build_feature_frames_null_values_raise_not_filled() -> None:

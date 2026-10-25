@@ -131,6 +131,33 @@ def _loads(value):
 # ---------------------------------------------------------------------------
 
 
+def test_post_forecast_artifact_missing_returns_503(client, session_factory) -> None:
+    from app.main import app
+    from app.services.forecasting import ForecastingService
+
+    saved = app.state.forecasting
+    app.state.forecasting = ForecastingService(artifacts_dir="definitely/missing/dir")
+    try:
+        response = client.post("/api/v1/forecasts", json=PROVINCE_BKK)
+        assert response.status_code == 503
+        assert "never falls back" in response.json()["detail"]
+    finally:
+        app.state.forecasting = saved
+
+    # ไม่มีค่าพยากรณ์ถูกบันทึก
+    db = session_factory()
+    try:
+        count = db.execute(text("SELECT COUNT(*) FROM forecast_runs")).scalar()
+    finally:
+        db.close()
+    assert count == 0
+
+
+# ---------------------------------------------------------------------------
+# (3b) race สร้าง location พร้อมกัน — IntegrityError ต้อง retry ไม่ใช่ตอบ 503 หลอก
+# ---------------------------------------------------------------------------
+
+
 def test_post_forecast_location_race_retries_and_succeeds(
     client, session_factory, monkeypatch
 ) -> None:
@@ -180,33 +207,6 @@ def test_post_forecast_persistent_integrity_error_is_500_not_503(
     response = client.post("/api/v1/forecasts", json=PROVINCE_BKK)
     assert response.status_code == 500
     assert "concurrent location insert" in response.json()["detail"]
-
-
-# ---------------------------------------------------------------------------
-# (4) province ไม่พบ → 404
-# ---------------------------------------------------------------------------
-
-
-def test_post_forecast_artifact_missing_returns_503(client, session_factory) -> None:
-    from app.main import app
-    from app.services.forecasting import ForecastingService
-
-    saved = app.state.forecasting
-    app.state.forecasting = ForecastingService(artifacts_dir="definitely/missing/dir")
-    try:
-        response = client.post("/api/v1/forecasts", json=PROVINCE_BKK)
-        assert response.status_code == 503
-        assert "never falls back" in response.json()["detail"]
-    finally:
-        app.state.forecasting = saved
-
-    # ไม่มีค่าพยากรณ์ถูกบันทึก
-    db = session_factory()
-    try:
-        count = db.execute(text("SELECT COUNT(*) FROM forecast_runs")).scalar()
-    finally:
-        db.close()
-    assert count == 0
 
 
 # ---------------------------------------------------------------------------
