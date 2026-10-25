@@ -1,0 +1,16 @@
+# Repo นี้เป็น private — ข้อมูล (data/), .env และ ml/artifacts/ commit ไว้ใน repo ได้
+# ignore เฉพาะของที่ generate แล้วสร้างใหม่ได้เท่านั้น
+
+# Python cache / virtualenv
+__pycache__/
+*.pyc
+.venv/
+backend/.venv/
+
+# Node / build output
+node_modules/
+frontend/dist/
+
+# OS junk
+Thumbs.db
+.DS_Store

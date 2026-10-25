@@ -1,0 +1,17 @@
+[
+  {"province_code": "10", "province_name_th": "กรุงเทพมหานคร", "latitude": 13.7563, "longitude": 100.5018},
+  {"province_code": "50", "province_name_th": "เชียงใหม่", "latitude": 18.7883, "longitude": 98.9853},
+  {"province_code": "57", "province_name_th": "เชียงราย", "latitude": 19.9071, "longitude": 99.8305},
+  {"province_code": "30", "province_name_th": "นครราชสีมา", "latitude": 14.9799, "longitude": 102.0977},
+  {"province_code": "40", "province_name_th": "ขอนแก่น", "latitude": 16.4419, "longitude": 102.8360},
+  {"province_code": "41", "province_name_th": "อุดรธานี", "latitude": 17.4138, "longitude": 102.7872},
+  {"province_code": "34", "province_name_th": "อุบลราชธานี", "latitude": 15.2449, "longitude": 104.8481},
+  {"province_code": "60", "province_name_th": "นครสวรรค์", "latitude": 15.6980, "longitude": 100.1339},
+  {"province_code": "65", "province_name_th": "พิษณุโลก", "latitude": 16.8213, "longitude": 100.2632},
+  {"province_code": "20", "province_name_th": "ชลบุรี", "latitude": 13.3611, "longitude": 100.9847},
+  {"province_code": "21", "province_name_th": "ระยอง", "latitude": 12.6814, "longitude": 101.2817},
+  {"province_code": "80", "province_name_th": "นครศรีธรรมราช", "latitude": 8.4113, "longitude": 99.9667},
+  {"province_code": "84", "province_name_th": "สุราษฎร์ธานี", "latitude": 9.1389, "longitude": 99.3293},
+  {"province_code": "83", "province_name_th": "ภูเก็ต", "latitude": 7.8804, "longitude": 98.3923},
+  {"province_code": "90", "province_name_th": "สงขลา", "latitude": 7.1989, "longitude": 100.5951}
+]

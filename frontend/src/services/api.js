@@ -1,0 +1,65 @@
+// API client — base URL ผ่าน Vite dev proxy (/api → http://localhost:8000)
+
+const BASE_URL = '/api/v1'
+
+/**
+ * ตัวช่วยเรียก API พร้อมจัดการ error กลาง
+ * คืนค่า JSON หากสำเร็จ, throw Error พร้อม message จาก backend หากล้มเหลว
+ */
+async function request(path, options = {}) {
+  let response
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      headers: { 'Content-Type': 'application/json', ...options.headers },
+      ...options,
+    })
+  } catch {
+    throw new Error('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้ กรุณาลองใหม่ภายหลัง')
+  }
+
+  if (!response.ok) {
+    let message = `คำขอล้มเหลว (HTTP ${response.status})`
+    try {
+      const body = await response.json()
+      if (body && typeof body.detail === 'string') {
+        message = body.detail
+      }
+    } catch {
+      // response ไม่ใช่ JSON — ใช้ message ตั้งต้น
+    }
+    throw new Error(message)
+  }
+
+  return response.json()
+}
+
+/** GET /api/v1/locations — รายชื่อจังหวัดและพิกัดที่รองรับ */
+export function getLocations() {
+  return request('/locations')
+}
+
+/** POST /api/v1/forecasts — สร้างผลพยากรณ์ */
+export function postForecast(body) {
+  return request('/forecasts', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+/** GET /api/v1/forecasts/{id} — ดูผลพยากรณ์ตาม ID */
+export function getForecast(id) {
+  return request(`/forecasts/${encodeURIComponent(id)}`)
+}
+
+/** GET /api/v1/forecasts — ดูประวัติพยากรณ์ (รองรับ pagination) */
+export function getForecastHistory(params = {}) {
+  const query = new URLSearchParams(
+    Object.entries(params).map(([key, value]) => [key, String(value)]),
+  ).toString()
+  return request(`/forecasts${query ? `?${query}` : ''}`)
+}
+
+/** GET /api/v1/models/metrics — ผลประเมินโมเดล (MAE/RMSE/R²) */
+export function getModelMetrics() {
+  return request('/models/metrics')
+}
