@@ -3,6 +3,7 @@ import { getLocations, postForecast } from '../services/api.js'
 import HourlyChart from '../components/HourlyChart.jsx'
 import DailyChart from '../components/DailyChart.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
+import { normalizeRecommendations } from '../utils/recommendedHours.js'
 
 // แหล่งข้อมูลอากาศตามสเปก Project.md §3/§11 — backend ดึงพยากรณ์อากาศจาก Open-Meteo เสมอ
 const WEATHER_SOURCE = 'Open-Meteo'
@@ -109,7 +110,9 @@ export default function Dashboard() {
     (best, row) => (best === null || row.power_kw > best.power_kw ? row : best),
     null,
   )
-  const recommendation = hasResult ? (forecast.recommended_hours ?? [])[0] ?? null : null
+  const recommendation = hasResult
+    ? normalizeRecommendations(forecast.recommended_hours)[0] ?? null
+    : null
   const tomorrowEnergy = daily[1] ?? null
 
   return (
