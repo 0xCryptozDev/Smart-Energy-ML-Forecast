@@ -13,7 +13,10 @@ const WEATHER_SOURCE = 'Open-Meteo'
 // (ไม่ใช่ nameplate kWp — ห้ามกรอกอิสระตาม Project.md §19 ข้อ 8, ค่านอกรายการ backend ตอบ 422)
 // TODO: ย้ายไปอ่านรายการนี้จาก API (artifact metadata) เมื่อ backend เปิด endpoint ให้
 const SUPPORTED_CAPACITY_KWP = [23616, 27326]
-const CAPACITY_DISCLAIMER = 'โมเดลฝึกจากข้อมูลโรงไฟฟ้าในอินเดีย ยังไม่ยืนยันความแม่นยำกับระบบจริงในประเทศไทย'
+const CAPACITY_DISCLAIMER =
+  'ค่าพยากรณ์มาจากการจำลองด้วยโมเดล ML ที่ฝึกจากข้อมูลโรงไฟฟ้าในประเทศอินเดีย '
+  + 'ไม่ได้มีการตรวจสอบในโรงไฟฟ้าจริงในประเทศไทย '
+  + 'ซึ่งไม่ควรนำข้อมูลนี้ไประบุขนาดระบบ kWp ที่แท้จริงได้'
 
 /** ส่วนวันที่ (YYYY-MM-DD) จาก ISO timestamp */
 function dateOfIso(iso) {
@@ -165,9 +168,9 @@ export default function Dashboard() {
               disabled={loading}
               aria-label="ขนาดระบบที่รองรับ"
             >
-              {SUPPORTED_CAPACITY_KWP.map((kwp) => (
+              {SUPPORTED_CAPACITY_KWP.map((kwp, index) => (
                 <option key={kwp} value={kwp}>
-                  {kwp.toLocaleString('th-TH')} kWp
+                  {`โรงไฟฟ้าอ้างอิง ${String.fromCharCode(65 + index)} · ${kwp.toLocaleString('th-TH')} kWp`}
                 </option>
               ))}
             </select>
