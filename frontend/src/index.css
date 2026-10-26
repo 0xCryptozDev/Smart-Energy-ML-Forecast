@@ -95,6 +95,25 @@ body {
   padding: 16px;
   font-size: 0.9rem;
   color: #52606d;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kpi-label {
+  font-size: 0.8rem;
+  color: #7b8794;
+}
+
+.kpi-value {
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: #1f2933;
+}
+
+.kpi-sub {
+  font-size: 0.75rem;
+  color: #9aa5b1;
 }
 
 .chart-container {

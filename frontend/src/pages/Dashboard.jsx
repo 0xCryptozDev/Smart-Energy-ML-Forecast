@@ -26,7 +26,7 @@ export default function Dashboard() {
     getLocations()
       .then((data) => {
         if (cancelled) return
-        // TODO: ตกลง field name กับ backend ให้ชัด (locations vs items)
+        // GET /locations ตอบ { locations: [...], count } (backend routes.py)
         const items = Array.isArray(data) ? data : (data?.locations ?? [])
         setLocations(items)
         if (items.length > 0) {
@@ -74,6 +74,25 @@ export default function Dashboard() {
 
   const hasResult = forecast !== null && !forecastError
 
+  // KPI คำนวณจากผล API เท่านั้น (Project.md §19 — ห้าม mock หรือใช้สูตรสร้างค่าพยากรณ์)
+  const hourly = hasResult ? (forecast.hourly ?? []) : []
+  const daily = hasResult ? (forecast.daily ?? []) : []
+
+  const peakPoint = hourly.reduce(
+    (best, row) => (best === null || row.power_kw > best.power_kw ? row : best),
+    null,
+  )
+
+  const peakKw = peakPoint ? peakPoint.power_kw : null
+  const peakHourLabel =
+    peakPoint && typeof peakPoint.time === 'string' ? peakPoint.time.slice(11, 16) : null
+  const todayEnergy = daily[0] ?? null
+  const tomorrowEnergy = daily[1] ?? null
+
+  function formatKwh(value) {
+    return Number.isFinite(value) ? value.toFixed(1) : '—'
+  }
+
   return (
     <section aria-labelledby="dashboard-title">
       <h2 id="dashboard-title">Forecast Dashboard</h2>
@@ -90,7 +109,6 @@ export default function Dashboard() {
             {!locationsError && locations.length === 0 && <option value="">กำลังโหลด…</option>}
             {locations.map((location) => (
               <option key={location.province_code} value={location.province_code}>
-                {/* TODO: แสดง province_name_th เมื่อ backend ส่ง field นี้มา */}
                 {location.province_name_th ?? location.province ?? location.province_code}
               </option>
             ))}
@@ -141,12 +159,35 @@ export default function Dashboard() {
             {forecast.timezone ?? 'Asia/Bangkok'}
           </p>
 
-          {/* TODO: KPI cards — กำลังผลิตสูงสุด (kW), พลังงานวันนี้/พรุ่งนี้ (kWh),
-              ชั่วโมงผลิตสูงสุด — คำนวณจาก forecast.hourly/daily ที่ได้จาก API เท่านั้น */}
-          <div className="kpi-grid" data-testid="kpi-placeholder">
-            <div className="kpi-card">กำลังผลิตสูงสุด (kW) — รอข้อมูลจาก API</div>
-            <div className="kpi-card">พลังงานรายวัน (kWh) — รอข้อมูลจาก API</div>
-            <div className="kpi-card">ชั่วโมงผลิตสูงสุด — รอข้อมูลจาก API</div>
+          {/* KPI (Project.md §10.1) — คำนวณจาก forecast.hourly/daily ที่ได้จาก API เท่านั้น */}
+          <div className="kpi-grid" data-testid="kpi-grid">
+            <div className="kpi-card">
+              <span className="kpi-label">กำลังผลิตสูงสุดที่คาดการณ์</span>
+              <span className="kpi-value">
+                {peakKw !== null ? `${peakKw.toFixed(2)} kW` : '—'}
+              </span>
+              {peakHourLabel && <span className="kpi-sub">ช่วง {peakHourLabel} น.</span>}
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">พลังงานวันนี้</span>
+              <span className="kpi-value">
+                {todayEnergy ? `${formatKwh(todayEnergy.energy_kwh)} kWh` : '—'}
+              </span>
+              {todayEnergy?.date && <span className="kpi-sub">as of {todayEnergy.date}</span>}
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">พลังงานพรุ่งนี้</span>
+              <span className="kpi-value">
+                {tomorrowEnergy ? `${formatKwh(tomorrowEnergy.energy_kwh)} kWh` : '—'}
+              </span>
+              {tomorrowEnergy?.date && (
+                <span className="kpi-sub">as of {tomorrowEnergy.date}</span>
+              )}
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">ชั่วโมงที่ผลิตสูงสุด</span>
+              <span className="kpi-value">{peakHourLabel ? `${peakHourLabel} น.` : '—'}</span>
+            </div>
           </div>
 
           <h3>กำลังผลิตรายชั่วโมง (kW)</h3>
