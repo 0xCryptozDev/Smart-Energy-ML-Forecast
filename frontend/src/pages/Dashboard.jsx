@@ -2,35 +2,13 @@ import { useEffect, useState } from 'react'
 import { getLocations, postForecast } from '../services/api.js'
 import HourlyChart from '../components/HourlyChart.jsx'
 import DailyChart from '../components/DailyChart.jsx'
+import RecommendationCard from '../components/RecommendationCard.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
 
-// แหล่งข้อมูลอากาศตามสเปก Project.md §3/§11 — backend ดึงพยากรณ์อากาศจาก Open-Meteo เสมอ
-const WEATHER_SOURCE = 'Open-Meteo'
-
-/** ส่วนวันที่ (YYYY-MM-DD) จาก ISO timestamp */
-function dateOfIso(iso) {
-  return typeof iso === 'string' ? iso.slice(0, 10) : ''
-}
-
-/** เวลา HH:MM น. แบบ Asia/Bangkok จาก ISO timestamp */
-function timeLabel(iso) {
-  if (typeof iso !== 'string') return '-'
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '-'
-  return `${date.toLocaleTimeString('th-TH', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Bangkok',
-  })} น.`
-}
-
-function formatKwh(value) {
-  return Number.isFinite(value) ? value.toFixed(1) : '-'
-}
-
 /**
- * ภาพรวมพยากรณ์ (Project.md §10.1 · ดีไซน์ Figma "Solar-Energy-UI")
- * แสดงผลเฉพาะค่าที่ได้จาก API จริง (Project.md §19 — ห้าม mock ค่าพยากรณ์ใน UI)
+ * Forecast Dashboard (Project.md §10.1)
+ * - ฟอร์มเลือกจังหวัด + กำลังติดตั้ง (kWp) + ปุ่มพยากรณ์
+ * - แสดงผลเฉพาะค่าที่ได้จาก API จริง (Project.md §19 — ห้าม mock ค่าพยากรณ์ใน UI)
  */
 export default function Dashboard() {
   const [locations, setLocations] = useState([])
@@ -49,9 +27,10 @@ export default function Dashboard() {
     getLocations()
       .then((data) => {
         if (cancelled) return
+        // GET /locations ตอบ { locations: [...], count } (backend routes.py)
         const items = Array.isArray(data) ? data : (data?.locations ?? [])
         setLocations(items)
-        if (items.length > 0 && !provinceCode) {
+        if (items.length > 0) {
           setProvinceCode(items[0].province_code)
         }
       })
@@ -61,10 +40,7 @@ export default function Dashboard() {
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  const selectedProvince = locations.find((item) => item.province_code === provinceCode)
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -82,6 +58,8 @@ export default function Dashboard() {
     setLoading(true)
     setForecastError(null)
     try {
+      // TODO: ยืนยันกับ backend/Lead ว่ารองรับ forecast_days และ input capacity หลายขนาดจริง
+      // (Project.md §19.8 — ห้ามอ้างว่าทำนายระบุขนาดได้หากไม่มีข้อมูลรองรับ)
       const result = await postForecast({
         province_code: provinceCode,
         system_capacity_kwp: capacity,
@@ -97,92 +75,77 @@ export default function Dashboard() {
   }
 
   const hasResult = forecast !== null && !forecastError
+
+  // KPI คำนวณจากผล API เท่านั้น (Project.md §19 — ห้าม mock หรือใช้สูตรสร้างค่าพยากรณ์)
   const hourly = hasResult ? (forecast.hourly ?? []) : []
   const daily = hasResult ? (forecast.daily ?? []) : []
 
-  // "วันนี้" = วันแรกของผลรายวัน — peak คำนวณจากชั่วโมงของวันนั้นเท่านั้น
-  const firstDate = daily[0]?.date ?? null
-  const todayHourly = firstDate
-    ? hourly.filter((row) => dateOfIso(row.time) === firstDate)
-    : hourly
-  const peakPoint = todayHourly.reduce(
+  const peakPoint = hourly.reduce(
     (best, row) => (best === null || row.power_kw > best.power_kw ? row : best),
     null,
   )
-  const recommendation = hasResult ? (forecast.recommended_hours ?? [])[0] ?? null : null
+
+  const peakKw = peakPoint ? peakPoint.power_kw : null
+  const peakHourLabel =
+    peakPoint && typeof peakPoint.time === 'string' ? peakPoint.time.slice(11, 16) : null
+  const todayEnergy = daily[0] ?? null
   const tomorrowEnergy = daily[1] ?? null
 
+  function formatKwh(value) {
+    return Number.isFinite(value) ? value.toFixed(1) : '—'
+  }
+
   return (
-    <>
-      <div className="page-header">
-        <div>
-          <h1>ภาพรวมพยากรณ์</h1>
-          <p className="page-sub">
-            ดูแนวโน้มกำลังผลิตและเลือกช่วงเวลาใช้ไฟฟ้าที่เหมาะกับแดด
-          </p>
-        </div>
-        <span className="page-header-meta">เขตเวลา Asia/Bangkok · UTC+7</span>
-      </div>
+    <section aria-labelledby="dashboard-title">
+      <h2 id="dashboard-title">Forecast Dashboard</h2>
 
-      <form className="card filter-bar" onSubmit={handleSubmit}>
-        <label className="field">
+      <form className="forecast-form" onSubmit={handleSubmit}>
+        <label>
           จังหวัด
-          <span className="field-control">
-            <select
-              value={provinceCode}
-              onChange={(event) => setProvinceCode(event.target.value)}
-              disabled={loading || locationsError !== null}
-              aria-label="จังหวัด"
-            >
-              {locationsError && <option value="">โหลดรายชื่อจังหวัดไม่สำเร็จ</option>}
-              {!locationsError && locations.length === 0 && <option value="">กำลังโหลด…</option>}
-              {locations.map((location) => (
-                <option key={location.province_code} value={location.province_code}>
-                  {location.province_name_th ?? location.province ?? location.province_code}
-                </option>
-              ))}
-            </select>
-            <span className="field-suffix" aria-hidden="true">⌄</span>
-          </span>
+          <select
+            value={provinceCode}
+            onChange={(event) => setProvinceCode(event.target.value)}
+            disabled={loading || locationsError !== null}
+          >
+            {locationsError && <option value="">โหลดรายชื่อจังหวัดไม่สำเร็จ</option>}
+            {!locationsError && locations.length === 0 && <option value="">กำลังโหลด…</option>}
+            {locations.map((location) => (
+              <option key={location.province_code} value={location.province_code}>
+                {location.province_name_th ?? location.province ?? location.province_code}
+              </option>
+            ))}
+          </select>
         </label>
 
-        <label className="field">
-          กำลังติดตั้งระบบ
-          <span className="field-control">
-            <input
-              type="number"
-              min="0.1"
-              step="0.1"
-              value={capacityKwp}
-              onChange={(event) => setCapacityKwp(event.target.value)}
-              placeholder="เช่น 5.0"
-              disabled={loading}
-              aria-label="กำลังติดตั้งระบบ"
-            />
-            <span className="field-suffix">kWp</span>
-          </span>
+        <label>
+          กำลังติดตั้งโซลาร์เซลล์ (kWp)
+          <input
+            type="number"
+            min="0.1"
+            step="0.1"
+            value={capacityKwp}
+            onChange={(event) => setCapacityKwp(event.target.value)}
+            placeholder="เช่น 5"
+            disabled={loading}
+          />
         </label>
 
-        <label className="field">
-          จำนวนวันพยากรณ์
-          <span className="field-control">
-            <select
-              value={forecastDays}
-              onChange={(event) => setForecastDays(Number(event.target.value))}
-              disabled={loading}
-              aria-label="จำนวนวันพยากรณ์"
-            >
-              {[1, 2, 3, 4, 5, 6, 7].map((days) => (
-                <option key={days} value={days}>
-                  {days} วัน
-                </option>
-              ))}
-            </select>
-            <span className="field-suffix" aria-hidden="true">⌄</span>
-          </span>
+        <label>
+          จำนวนวันพยากรณ์ล่วงหน้า
+          <select
+            value={forecastDays}
+            onChange={(event) => setForecastDays(Number(event.target.value))}
+            disabled={loading}
+          >
+            {[1, 2, 3, 4, 5, 6, 7].map((days) => (
+              <option key={days} value={days}>
+                {days} วัน
+              </option>
+            ))}
+          </select>
         </label>
 
-        <button type="submit" className="button-primary" disabled={loading}>
+        <button type="submit" disabled={loading}>
           {loading ? 'กำลังพยากรณ์…' : 'พยากรณ์การผลิตไฟฟ้า'}
         </button>
       </form>
@@ -206,137 +169,55 @@ export default function Dashboard() {
       )}
 
       {hasResult && (
-        <>
-          {/* แถบ metadata ของผลพยากรณ์ (FR-08: แสดงแหล่งข้อมูล/เวลา/โมเดล) */}
-          <div className="card meta-strip">
-            <div className="meta-cell">
-              <small>แหล่งข้อมูลอากาศ</small>
-              <strong>{WEATHER_SOURCE}</strong>
+        <div className="forecast-result">
+          {/* TODO: แสดงเวลาพยากรณ์ล่าสุด (forecast_created_at) เมื่อ backend ส่ง field มา */}
+          <p className="meta">
+            รุ่นโมเดล (model_version): {forecast.model_version ?? 'ไม่ระบุ'} · timezone:{' '}
+            {forecast.timezone ?? 'Asia/Bangkok'}
+          </p>
+
+          {/* KPI (Project.md §10.1) — คำนวณจาก forecast.hourly/daily ที่ได้จาก API เท่านั้น */}
+          <div className="kpi-grid" data-testid="kpi-grid">
+            <div className="kpi-card">
+              <span className="kpi-label">กำลังผลิตสูงสุดที่คาดการณ์</span>
+              <span className="kpi-value">
+                {peakKw !== null ? `${peakKw.toFixed(2)} kW` : '—'}
+              </span>
+              {peakHourLabel && <span className="kpi-sub">ช่วง {peakHourLabel} น.</span>}
             </div>
-            <div className="meta-cell">
-              <small>พื้นที่พยากรณ์</small>
-              <strong>
-                {selectedProvince?.province_name_th ?? forecast.province ?? '-'}
-              </strong>
+            <div className="kpi-card">
+              <span className="kpi-label">พลังงานวันนี้</span>
+              <span className="kpi-value">
+                {todayEnergy ? `${formatKwh(todayEnergy.energy_kwh)} kWh` : '—'}
+              </span>
+              {todayEnergy?.date && <span className="kpi-sub">as of {todayEnergy.date}</span>}
             </div>
-            <div className="meta-cell">
-              <small>กำลังติดตั้ง</small>
-              <strong>{forecast.system_capacity_kwp ?? '-'} kWp</strong>
+            <div className="kpi-card">
+              <span className="kpi-label">พลังงานพรุ่งนี้</span>
+              <span className="kpi-value">
+                {tomorrowEnergy ? `${formatKwh(tomorrowEnergy.energy_kwh)} kWh` : '—'}
+              </span>
+              {tomorrowEnergy?.date && (
+                <span className="kpi-sub">as of {tomorrowEnergy.date}</span>
+              )}
             </div>
-            <div className="meta-cell">
-              <small>โมเดล</small>
-              <strong>{forecast.model_version ?? 'ไม่ระบุ'}</strong>
+            <div className="kpi-card">
+              <span className="kpi-label">ชั่วโมงที่ผลิตสูงสุด</span>
+              <span className="kpi-value">{peakHourLabel ? `${peakHourLabel} น.` : '—'}</span>
             </div>
           </div>
 
-          <div className="grid-chart-side">
-            <article className="card">
-              <div className="card-header">
-                <div>
-                  <h2>กำลังผลิตรายชั่วโมง</h2>
-                  <p className="card-sub">แนวโน้มกำลังผลิตที่คาดการณ์ · kW</p>
-                </div>
-                <span className="badge">{forecastDays} วัน</span>
-              </div>
-              <HourlyChart data={hourly} />
-            </article>
+          <h3>กำลังผลิตรายชั่วโมง (kW)</h3>
+          <HourlyChart data={forecast.hourly ?? []} />
 
-            <article className="card">
-              <div className="card-header">
-                <div>
-                  <h2>อ่านค่าพยากรณ์</h2>
-                  <p className="card-sub">สรุปค่าสำคัญของวันนี้</p>
-                </div>
-              </div>
+          <h3>พลังงานรวมรายวัน (kWh)</h3>
+          <DailyChart data={forecast.daily ?? []} />
 
-              <p className="side-label">กำลังผลิตสูงสุดวันนี้</p>
-              <div className="big-stat">
-                {peakPoint ? peakPoint.power_kw.toFixed(1) : '-'}
-                <span className="unit">kW</span>
-              </div>
-              <p className="side-note">กำลังผลิต ณ ชั่วโมงที่คาดว่าสูงสุด</p>
+          <RecommendationCard recommendations={forecast.recommended_hours ?? []} />
 
-              <div className="kv-row">
-                <span>เวลาสูงสุด</span>
-                <strong>{peakPoint ? timeLabel(peakPoint.time) : '-'}</strong>
-              </div>
-              <div className="kv-row">
-                <span>พลังงานวันนี้</span>
-                <strong>
-                  {daily[0] ? `${formatKwh(daily[0].energy_kwh)} kWh` : '-'}
-                </strong>
-              </div>
-              {tomorrowEnergy && (
-                <div className="kv-row">
-                  <span>พลังงานพรุ่งนี้</span>
-                  <strong>{formatKwh(tomorrowEnergy.energy_kwh)} kWh</strong>
-                </div>
-              )}
-
-              {recommendation && (
-                <div className="recommend-box">
-                  <span className="rec-icon" aria-hidden="true">☀</span>
-                  <div>
-                    <strong>
-                      แนะนำใช้ไฟช่วง {recommendation.start}–{recommendation.end} น.
-                    </strong>
-                    <small>
-                      {recommendation.reason ?? 'อิงกำลังผลิตรายชั่วโมงในช่วงเดียวกัน'}
-                    </small>
-                  </div>
-                </div>
-              )}
-            </article>
-          </div>
-
-          <div className="grid-two">
-            <article className="card">
-              <div className="card-header">
-                <div>
-                  <h2>พลังงานรายวัน</h2>
-                  <p className="card-sub">ผลจากโมเดลพยากรณ์รายวัน · kWh</p>
-                </div>
-                <span className="badge">โมเดลแยก</span>
-              </div>
-
-              {daily.length > 0 ? (
-                <>
-                  <div className="energy-today-tomorrow">
-                    <div className="energy-cell">
-                      <strong>{formatKwh(daily[0]?.energy_kwh)} kWh</strong>
-                      <small>{daily[0]?.date ?? 'วันนี้'}</small>
-                    </div>
-                    {tomorrowEnergy && (
-                      <div className="energy-cell">
-                        <strong>{formatKwh(tomorrowEnergy.energy_kwh)} kWh</strong>
-                        <small>{tomorrowEnergy.date}</small>
-                      </div>
-                    )}
-                  </div>
-                  <DailyChart data={daily} />
-                </>
-              ) : (
-                <p className="state-empty">ยังไม่มีข้อมูลพลังงานรายวันจาก API</p>
-              )}
-            </article>
-
-            <article className="card">
-              <div className="card-header">
-                <div>
-                  <h2>เกี่ยวกับผลพยากรณ์</h2>
-                  <p className="card-sub">ข้อจำกัดที่ควรทราบก่อนใช้งาน</p>
-                </div>
-              </div>
-              <DisclaimerNote text={forecast.disclaimer} />
-              <ul className="about-list">
-                <li>โมเดลฝึกจากชุดข้อมูลโรงไฟฟ้าโซลาร์ในต่างประเทศ ยังไม่ได้ยืนยันความแม่นยำกับระบบจริงในประเทศไทย</li>
-                <li>ค่าพลังงานรายวันมาจากโมเดลรายวันโดยตรง อาจไม่รวมกับกราฟรายชั่วโมงพอดี</li>
-                <li>คำแนะนำช่วงเวลาใช้ไฟเป็นแนวทางวางแผน ไม่ใช่การรับประกันว่าค่าไฟจะลดลงจริง</li>
-              </ul>
-            </article>
-          </div>
-        </>
+          <DisclaimerNote text={forecast.disclaimer} />
+        </div>
       )}
-    </>
+    </section>
   )
 }
