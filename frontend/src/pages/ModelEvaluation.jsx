@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import { getModelMetrics } from '../services/api.js'
 
+
+/** จัดรูปเลข metric ทศนิยม 3 ตำแหน่ง (แสดง - ถ้าไม่ใช่ตัวเลข) */
+function formatMetric(value) {
+  return Number.isFinite(value) ? value.toFixed(3) : '-'
+}
+
 /**
  * Model Evaluation (Project.md §10.3)
  * เรียก GET /api/v1/models/metrics จริงทุกครั้งที่เปิดหน้า — ไม่มีค่า MAE/RMSE/R² ปลอม
@@ -70,9 +76,9 @@ export default function ModelEvaluation() {
               <tr key={`${metric.model_name}-${metric.model_version}`}>
                 <td>{metric.model_name}</td>
                 <td>{metric.model_version}</td>
-                <td>{metric.mae}</td>
-                <td>{metric.rmse}</td>
-                <td>{metric.r2}</td>
+                <td>{formatMetric(metric.mae)}</td>
+                <td>{formatMetric(metric.rmse)}</td>
+                <td>{formatMetric(metric.r2)}</td>
                 <td>{metric.test_period ?? '-'}</td>
               </tr>
             ))}

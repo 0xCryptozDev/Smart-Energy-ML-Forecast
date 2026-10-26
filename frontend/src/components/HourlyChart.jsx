@@ -34,11 +34,30 @@ export default function HourlyChart({ data = [] }) {
     <div className="chart-container">
       <ResponsiveContainer width="100%" height={300}>
         <LineChart data={points} margin={{ top: 10, right: 20, bottom: 10, left: 10 }}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="label" />
-          <YAxis label={{ value: 'kW', angle: -90, position: 'insideLeft' }} />
+          <CartesianGrid stroke="#e4e7eb" vertical={false} />
+          <XAxis
+            dataKey="label"
+            tick={{ fontSize: 11, fill: '#52606d' }}
+            tickLine={false}
+            axisLine={{ stroke: '#cbd2d9' }}
+            minTickGap={24}
+          />
+          <YAxis
+            label={{ value: 'kW', angle: -90, position: 'insideLeft', fill: '#52606d' }}
+            tick={{ fontSize: 11, fill: '#52606d' }}
+            tickLine={false}
+            axisLine={false}
+          />
           <Tooltip formatter={(value) => [`${value} kW`, 'กำลังผลิต']} />
-          <Line type="monotone" dataKey="powerKw" stroke="#f5a623" dot={false} isAnimationActive={false} />
+          <Line
+            type="monotone"
+            dataKey="powerKw"
+            stroke="#2a78d6"
+            strokeWidth={2}
+            dot={false}
+            activeDot={{ r: 4 }}
+            isAnimationActive={false}
+          />
         </LineChart>
       </ResponsiveContainer>
     </div>

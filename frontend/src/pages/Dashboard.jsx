@@ -15,6 +15,7 @@ export default function Dashboard() {
   const [locationsError, setLocationsError] = useState(null)
   const [provinceCode, setProvinceCode] = useState('')
   const [capacityKwp, setCapacityKwp] = useState('')
+  const [forecastDays, setForecastDays] = useState(3)
 
   const [forecast, setForecast] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -62,6 +63,7 @@ export default function Dashboard() {
       const result = await postForecast({
         province_code: provinceCode,
         system_capacity_kwp: capacity,
+        forecast_days: forecastDays,
       })
       setForecast(result)
     } catch (err) {
@@ -126,6 +128,21 @@ export default function Dashboard() {
             placeholder="เช่น 5"
             disabled={loading}
           />
+        </label>
+
+        <label>
+          จำนวนวันพยากรณ์ล่วงหน้า
+          <select
+            value={forecastDays}
+            onChange={(event) => setForecastDays(Number(event.target.value))}
+            disabled={loading}
+          >
+            {[1, 2, 3, 4, 5, 6, 7].map((days) => (
+              <option key={days} value={days}>
+                {days} วัน
+              </option>
+            ))}
+          </select>
         </label>
 
         <button type="submit" disabled={loading}>

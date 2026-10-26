@@ -194,3 +194,85 @@ body {
   text-align: left;
   font-size: 0.9rem;
 }
+
+.history-table thead th,
+.metrics-table thead th {
+  background: #f6f7f9;
+  color: #52606d;
+  font-size: 0.8rem;
+}
+
+.history-table tr.row-selected td {
+  background: #eef4fc;
+}
+
+/* ปุ่มแบบลิงก์ในตาราง (ดูรายละเอียด) */
+.link-button {
+  border: none;
+  background: none;
+  color: #2a78d6;
+  cursor: pointer;
+  padding: 0;
+  font-size: 0.9rem;
+  text-decoration: underline;
+}
+
+.link-button:hover {
+  color: #1b5cb0;
+}
+
+/* แบ่งหน้าตารางประวัติ */
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.pagination button {
+  padding: 8px 14px;
+  border: 1px solid #cbd2d9;
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pagination-info {
+  font-size: 0.9rem;
+  color: #52606d;
+}
+
+/* แผงรายละเอียดผลพยากรณ์เดิมในหน้า History */
+.detail-panel {
+  background: #fff;
+  border: 1px solid #e4e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  margin-top: 16px;
+}
+
+/* มือถือ: ฟอร์มเรียงแนวตั้ง ตารางเลื่อนแนวนอนได้ */
+@media (max-width: 640px) {
+  .forecast-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .forecast-form select,
+  .forecast-form input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .history-table,
+  .metrics-table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}
