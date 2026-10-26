@@ -36,6 +36,7 @@ from app.db.models import (
 )
 from app.db.session import get_session_factory
 from app.schemas.forecast import (
+    DEFAULT_DISCLAIMER,
     DailyPrediction,
     ForecastRequest,
     ForecastResponse,
@@ -121,6 +122,21 @@ def _model_version(service: ForecastingService) -> str:
     hourly_version = service.hourly.model_version
     daily_version = service.daily.model_version
     return hourly_version if hourly_version == daily_version else f"{hourly_version}|{daily_version}"
+
+
+def _response_disclaimer(http_request: Request) -> str:
+    """disclaimer ของ response — ใช้ข้อความจาก artifact metadata key "disclaimer" ถ้ามี
+
+    ข้อความนี้เป็นเอกสาร/ข้อจำกัดที่ **ทีม ml เป็นเจ้าของ** ไม่ใช่ค่าพยากรณ์
+    จึงไม่เกี่ยวกับ fallback ของค่า kW/kWh (§19 rule 1/2 ยังครบถ้วน — ค่าพยากรณ์
+    มาจาก predict() เท่านั้น) ถ้า metadata ไม่ระบุ key นี้ ใช้ default ของระบบ
+    """
+    service: ForecastingService | None = getattr(http_request.app.state, "forecasting", None)
+    if service is not None and service.hourly is not None:
+        metadata_disclaimer = service.hourly.metadata.get("disclaimer")
+        if metadata_disclaimer:
+            return str(metadata_disclaimer)
+    return DEFAULT_DISCLAIMER
 
 
 def _validate_capacity_against_metadata(service: ForecastingService, capacity_kwp: float) -> None:
@@ -373,6 +389,8 @@ async def create_forecast(
         hourly=hourly_rows,
         daily=daily_rows,
         recommended_hours=recommendations,
+        # ข้อความข้อจำกัดจาก artifact metadata (ทีม ml เป็นเจ้าของข้อความ)
+        disclaimer=_response_disclaimer(http_request),
     )
     logger.info(
         "Forecast run %s created for province %s (%d hourly / %d daily rows)",
@@ -504,11 +522,14 @@ def list_forecasts(
 
 
 @api_router.get("/forecasts/{forecast_id}", tags=["forecasts"], response_model=ForecastResponse)
-def get_forecast(forecast_id: str, db: Session = Depends(db_session)) -> ForecastResponse:
+def get_forecast(
+    forecast_id: str, http_request: Request, db: Session = Depends(db_session)
+) -> ForecastResponse:
     """ดูผลพยากรณ์ตาม ID (FR-10) — สร้าง response เต็มจากข้อมูลที่บันทึกใน DB
 
     ค่า kW/kWh ทุกค่าอ่านกลับจาก forecast_hourly / forecast_daily ที่บันทึกจาก
     predict() ตอนสร้าง run — **ไม่** คำนวณใหม่ · ไม่พบ → 404
+    disclaimer อ่านจาก artifact metadata ปัจจุบัน (เอกสาร ไม่ใช่ค่าพยากรณ์)
     """
     try:
         run_id = int(forecast_id)
@@ -563,6 +584,7 @@ def get_forecast(forecast_id: str, db: Session = Depends(db_session)) -> Forecas
         hourly=hourly,
         daily=daily,
         recommended_hours=[Recommendation(**item) for item in recommended],
+        disclaimer=_response_disclaimer(http_request),
     )
 
 

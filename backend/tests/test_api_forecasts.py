@@ -342,6 +342,76 @@ def test_post_forecast_capacity_passes_when_metadata_has_no_list(client) -> None
 
 
 # ---------------------------------------------------------------------------
+# (4c) disclaimer จาก artifact metadata + capacity preset จริง [23616, 27326]
+# ---------------------------------------------------------------------------
+
+
+def test_post_forecast_disclaimer_from_artifact_metadata(client, monkeypatch) -> None:
+    """metadata มี key "disclaimer" → response ใช้ข้อความจาก artifact (ทีม ml เป็นเจ้าของ)"""
+    from app.main import app
+
+    monkeypatch.setitem(
+        app.state.forecasting.hourly.metadata,
+        "disclaimer",
+        "ข้อความจากทีม A: โมเดลฝึกจากโรงไฟฟ้า utility-scale ในอินเดีย",
+    )
+    body = create_forecast(client)
+    assert body["disclaimer"] == (
+        "ข้อความจากทีม A: โมเดลฝึกจากโรงไฟฟ้า utility-scale ในอินเดีย"
+    )
+
+
+def test_post_forecast_disclaimer_default_when_metadata_absent(client) -> None:
+    """metadata ไม่มี key "disclaimer" → ใช้ default ของระบบ (stub ใน conftest ไม่ใส่ key)"""
+    from app.main import app
+    from app.schemas.forecast import DEFAULT_DISCLAIMER
+
+    assert "disclaimer" not in app.state.forecasting.hourly.metadata
+    body = create_forecast(client)
+    assert body["disclaimer"] == DEFAULT_DISCLAIMER
+
+
+def test_get_forecast_disclaimer_also_read_from_metadata(client, monkeypatch) -> None:
+    """GET /forecasts/{id} reconstruct ต้องใช้ disclaimer จาก metadata เช่นกัน"""
+    from app.main import app
+
+    monkeypatch.setitem(
+        app.state.forecasting.hourly.metadata, "disclaimer", "meta-disclaimer"
+    )
+    created = create_forecast(client)
+    assert created["disclaimer"] == "meta-disclaimer"
+    fetched = client.get(f"/api/v1/forecasts/{created['forecast_id']}")
+    assert fetched.status_code == 200
+    assert fetched.json()["disclaimer"] == "meta-disclaimer"
+
+
+def test_post_forecast_real_capacity_presets_from_artifact(client, monkeypatch) -> None:
+    """จำลองสถานะจริงหลังนี้: supported_capacity_kwp = [23616, 27326] (artifact fd6fb99)
+
+    5.0 (kWp บ้าน) → 422 · 23616 (preset โรงอ้างอิง A) → ผ่าน
+    """
+    from app.main import app
+
+    monkeypatch.setitem(
+        app.state.forecasting.hourly.metadata,
+        "supported_capacity_kwp",
+        [23616, 27326],
+    )
+    rejected = client.post(
+        "/api/v1/forecasts",
+        json={**PROVINCE_BKK, "system_capacity_kwp": 5.0},
+    )
+    assert rejected.status_code == 422
+    assert "23616" in rejected.json()["detail"]
+
+    accepted = client.post(
+        "/api/v1/forecasts",
+        json={**PROVINCE_BKK, "system_capacity_kwp": 23616},
+    )
+    assert accepted.status_code == 200
+
+
+# ---------------------------------------------------------------------------
 # (5) GET /forecasts pagination + GET by id อ่านกลับได้ตรง + 404
 # ---------------------------------------------------------------------------
 
