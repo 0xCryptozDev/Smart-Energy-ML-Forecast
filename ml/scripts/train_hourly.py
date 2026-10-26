@@ -187,8 +187,23 @@ def main() -> None:
             "train_rows": int(len(train)), "val_rows": int(len(val)), "test_rows": int(len(test)),
             "min_inverters_reporting": args.min_reporting,
             "capacity_limitation": (
-                "ข้อมูลฝึกไม่มีกำลังติดตั้ง (nameplate) — โมเดลทำนายสเกลโรงที่ฝึกเท่านั้น "
-                "ห้ามคูณสเกล kWp (§6.3, §19 ข้อ 8); API ต้องจำกัด capacity ตามที่ระบบรองรับ"
+                "ข้อมูลฝึกไม่มีกำลังติดตั้ง (nameplate) และมีเพียง 2 ขนาดที่ใกล้กัน — "
+                "โมเดลทำนายสเกลโรงอ้างอิงเท่านั้น ห้ามคูณสเกล kWp (§6.3, §19 ข้อ 8) · "
+                "backend validate ให้ system_capacity_kwp อยู่ใน supported_capacity_kwp เท่านั้น "
+                "(นอกรายการตอบ 422)"
+            ),
+            # ค่าเดียวที่ป้องกันได้ตามหลักฐาน: กำลังผลิตสูงสุดรายชั่วโมงที่วัดได้จริง
+            # ของแต่ละโรงอ้างอิง (ไม่ใช่ nameplate kWp) — ตัวเลขจาก data/processed/hourly_kaggle.csv
+            "supported_capacity_kwp": [23616, 27326],
+            "capacity_basis": (
+                "[23616 = peak รายชั่วโมงของ Plant 2, 27326 = ของ Plant 1] — "
+                "คือสเกลผลลัพธ์ของโมเดล ไม่ใช่ขนาดติดตั้งจริง; "
+                "ค่าระดับบ้านเรือน (3-100 kWp) ยังให้บริการไม่ได้จนกว่าจะมีข้อมูลฝึกหลายขนาด"
+            ),
+            "disclaimer": (
+                "ค่าพยากรณ์มาจากการจำลองด้วยโมเดล ML ที่ฝึกจากข้อมูลโรงไฟฟ้าในประเทศอินเดีย "
+                "ไม่ได้มีการตรวจสอบในโรงไฟฟ้าจริงในประเทศไทย "
+                "ซึ่งไม่ควรนำข้อมูลนี้ไประบุขนาดระบบ kWp ที่แท้จริงได้"
             ),
             "trained_at": datetime.now(timezone.utc).isoformat(),
             "library_versions": {
