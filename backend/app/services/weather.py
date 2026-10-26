@@ -77,6 +77,10 @@ async def fetch_hourly_forecast(
     except httpx.HTTPError as exc:
         logger.error("Open-Meteo request failed: %s", exc)
         raise WeatherServiceError("weather forecast request failed") from exc
+    except ValueError as exc:
+        # ครอบคลุม json.JSONDecodeError เมื่อ response ไม่ใช่ JSON ที่ถูกต้อง
+        logger.error("Open-Meteo returned invalid JSON: %s", exc)
+        raise WeatherServiceError("weather forecast returned invalid JSON") from exc
 
     # ตรวจว่ามี hourly data ครบก่อนส่งต่อ — ข้อมูลไม่ครบให้ error ไม่ใช่แถมค่า
     hourly = (data or {}).get("hourly")

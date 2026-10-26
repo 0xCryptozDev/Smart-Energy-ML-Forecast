@@ -1,6 +1,9 @@
-// API client — base URL ผ่าน Vite dev proxy (/api → http://localhost:8000)
-
-const BASE_URL = '/api/v1'
+// API client — ใช้ VITE_API_BASE_URL (เช่น http://localhost:8000 จาก .env / docker-compose)
+// หากไม่ตั้งค่า จะ fallback ไป Vite dev proxy (/api → http://localhost:8000)
+const API_HOST = import.meta.env.VITE_API_BASE_URL
+  ? import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '')
+  : ''
+const BASE_URL = `${API_HOST}/api/v1`
 
 /**
  * ตัวช่วยเรียก API พร้อมจัดการ error กลาง
