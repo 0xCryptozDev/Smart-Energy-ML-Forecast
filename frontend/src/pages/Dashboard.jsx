@@ -8,6 +8,13 @@ import { normalizeRecommendations } from '../utils/recommendedHours.js'
 // แหล่งข้อมูลอากาศตามสเปก Project.md §3/§11 — backend ดึงพยากรณ์อากาศจาก Open-Meteo เสมอ
 const WEATHER_SOURCE = 'Open-Meteo'
 
+// capacity preset — docs/dataset.md §5 (ข้อสรุปตอบรีวิว PM 2026-10-26):
+// โมเดลไม่รับ capacity เป็น feature จึงรองรับเฉพาะขนาดโรงอ้างอิงที่วัดได้จริง
+// (ไม่ใช่ nameplate kWp — ห้ามกรอกอิสระตาม Project.md §19 ข้อ 8, ค่านอกรายการ backend ตอบ 422)
+// TODO: ย้ายไปอ่านรายการนี้จาก API (artifact metadata) เมื่อ backend เปิด endpoint ให้
+const SUPPORTED_CAPACITY_KWP = [23616, 27326]
+const CAPACITY_DISCLAIMER = 'โมเดลฝึกจากข้อมูลโรงไฟฟ้าในอินเดีย ยังไม่ยืนยันความแม่นยำกับระบบจริงในประเทศไทย'
+
 /** ส่วนวันที่ (YYYY-MM-DD) จาก ISO timestamp */
 function dateOfIso(iso) {
   return typeof iso === 'string' ? iso.slice(0, 10) : ''
@@ -37,7 +44,7 @@ export default function Dashboard() {
   const [locations, setLocations] = useState([])
   const [locationsError, setLocationsError] = useState(null)
   const [provinceCode, setProvinceCode] = useState('')
-  const [capacityKwp, setCapacityKwp] = useState('')
+  const [capacityKwp, setCapacityKwp] = useState(SUPPORTED_CAPACITY_KWP[0])
   const [forecastDays, setForecastDays] = useState(3)
 
   const [forecast, setForecast] = useState(null)
@@ -76,7 +83,7 @@ export default function Dashboard() {
       return
     }
     if (!Number.isFinite(capacity) || capacity <= 0) {
-      setForecastError('กรุณากรอกกำลังติดตั้งเป็นตัวเลขมากกว่า 0')
+      setForecastError('กรุณาเลือกขนาดระบบจากรายการที่รองรับ')
       return
     }
 
@@ -150,19 +157,21 @@ export default function Dashboard() {
         </label>
 
         <label className="field">
-          กำลังติดตั้งระบบ
+          ขนาดระบบที่รองรับ (kWp)
           <span className="field-control">
-            <input
-              type="number"
-              min="0.1"
-              step="0.1"
+            <select
               value={capacityKwp}
-              onChange={(event) => setCapacityKwp(event.target.value)}
-              placeholder="เช่น 5.0"
+              onChange={(event) => setCapacityKwp(Number(event.target.value))}
               disabled={loading}
-              aria-label="กำลังติดตั้งระบบ"
-            />
-            <span className="field-suffix">kWp</span>
+              aria-label="ขนาดระบบที่รองรับ"
+            >
+              {SUPPORTED_CAPACITY_KWP.map((kwp) => (
+                <option key={kwp} value={kwp}>
+                  {kwp.toLocaleString('th-TH')} kWp
+                </option>
+              ))}
+            </select>
+            <span className="field-suffix" aria-hidden="true">⌄</span>
           </span>
         </label>
 
@@ -189,6 +198,10 @@ export default function Dashboard() {
           {loading ? 'กำลังพยากรณ์…' : 'พยากรณ์การผลิตไฟฟ้า'}
         </button>
       </form>
+
+      <p className="meta" style={{ margin: '0 0 14px' }}>
+        ⚠ {CAPACITY_DISCLAIMER} ขนาดระบบรองรับเฉพาะสเกลโรงอ้างอิงที่มีข้อมูลวัดจริง ไม่ใช่ nameplate kWp
+      </p>
 
       {locationsError && (
         <p role="alert" className="state-error">

@@ -1,44 +1,134 @@
 import { useEffect, useState } from 'react'
 import { getModelMetrics } from '../services/api.js'
 
-/** จัดรูปเลข metric ทศนิยม 3 ตำแหน่ง (แสดง - ถ้าไม่ใช่ตัวเลข) */
+/** จัดรูปเลข metric (แสดง - ถ้าไม่ใช่ตัวเลข) */
 function formatMetric(value) {
   return Number.isFinite(value) ? value.toFixed(3) : '-'
 }
 
-const EVAL_GROUPS = [
-  {
-    key: 'hourly',
-    title: 'โมเดลกำลังผลิตรายชั่วโมง · kW',
-    cardTitle: 'กำลังผลิตรายชั่วโมง',
-    cardSub: 'เปรียบเทียบ Random Forest และ XGBoost · kW',
-    unit: 'kW',
-    match: (metric) => /hourly|รายชั่วโมง/i.test(`${metric.model_name ?? ''}`),
-    aside: [
-      { label: 'ชุดข้อมูล', value: 'Kaggle · Solar Power Generation Data', note: 'ข้อมูลกำลังผลิตและสภาพแวดล้อมจากโรงไฟฟ้า 2 แห่งในอินเดีย' },
-      { label: 'ข้อมูลอากาศ', value: 'Open-Meteo', note: 'พยากรณ์อากาศรายชั่วโมงสำหรับพื้นที่ที่เลือก' },
-    ],
-  },
-  {
-    key: 'daily',
-    title: 'โมเดลพลังงานรายวัน · kWh',
-    cardTitle: 'พลังงานรายวัน',
-    cardSub: 'เปรียบเทียบ Random Forest และ XGBoost · kWh',
-    unit: 'kWh',
-    match: (metric) => /daily|รายวัน/i.test(`${metric.model_name ?? ''}`),
-    aside: [
-      { label: 'หน่วยพลังงาน', value: 'kWh ต่อวัน', note: 'โมเดลแยกจากโมเดลรายชั่วโมง (Project.md §6.4)' },
-    ],
-  },
-]
+/** ดึงค่า metric รองรับทั้ง key ตรง ๆ และ key ท้ายหน่วย (mae_kw / mae_kwh) */
+function pickMetric(obj, base) {
+  if (!obj || typeof obj !== 'object') return null
+  for (const key of [base, `${base}_kw`, `${base}_kwh`]) {
+    if (Number.isFinite(obj[key])) return obj[key]
+  }
+  return null
+}
+
+function metricsOf(obj) {
+  return {
+    mae: pickMetric(obj, 'mae'),
+    rmse: pickMetric(obj, 'rmse'),
+    r2: pickMetric(obj, 'r2'),
+    nmae: pickMetric(obj, 'nmae'),
+  }
+}
+
+const MODEL_LABELS = {
+  baseline_climatology: 'Baseline (climatology)',
+  random_forest: 'Random Forest',
+  xgboost: 'XGBoost',
+}
+
+/** ชื่อเงื่อนไขจาก key ใน results เช่น test / test_night / test_plant_4135001.0 */
+function conditionLabel(key) {
+  if (key === 'test') return 'รวม test set'
+  if (key.includes('night')) return 'กลางคืน (test_night)'
+  if (key.includes('plant')) {
+    return `ต่อโรง (plant ${key.replace('test_plant_', '').replace(/\.0$/, '')})`
+  }
+  return key
+}
+
+/**
+ * จัดรูปข้อมูลจาก GET /api/v1/models/metrics — รองรับ 2 รูปแบบ:
+ * 1) report object ตาม evaluation_report.json (มี results: baseline/RF/XGB
+ *    + แยก test_night / test_plant_*) ที่ฝั่ง C อ่านจาก artifact มาส่ง
+ * 2) flat rows [{model_name, model_version, mae, rmse, r2, nmae, test_period}]
+ * TODO: ยืนยัน response schema ฉบับจบกับ backend แล้วปรับให้เหลือรูปแบบเดียว
+ */
+function normalizeEvaluation(data) {
+  if (!data || typeof data !== 'object') return null
+
+  if (Array.isArray(data)) {
+    return {
+      taskTitle: 'ผลประเมินโมเดล',
+      unit: '',
+      meta: null,
+      rows: data
+        .filter((row) => row && typeof row === 'object')
+        .map((row) => ({
+          name: row.model_name ?? 'โมเดล',
+          version: row.model_version ?? null,
+          testPeriod: row.test_period ?? null,
+          test: metricsOf(row),
+          conditions: [],
+        })),
+    }
+  }
+
+  if (data.results && typeof data.results === 'object') {
+    const unit = data.task === 'daily_energy_kwh' ? 'kWh' : 'kW'
+    const rows = Object.entries(data.results).map(([name, entry]) => ({
+      name: MODEL_LABELS[name] ?? name,
+      version: data.model_version ?? null,
+      testPeriod: data.split ?? null,
+      test: metricsOf(entry?.test),
+      conditions: Object.entries(entry ?? {})
+        .filter(([key, value]) => key !== 'test' && value && typeof value === 'object')
+        .map(([key, value]) => ({ label: conditionLabel(key), metrics: metricsOf(value) })),
+    }))
+    return {
+      taskTitle:
+        data.task === 'daily_energy_kwh'
+          ? 'โมเดลพลังงานรายวัน · kWh'
+          : 'โมเดลกำลังผลิตรายชั่วโมง · kW',
+      unit,
+      meta: { selected: data.selected_model, version: data.model_version, split: data.split },
+      rows,
+    }
+  }
+
+  // { metrics: [...] } ตามสัญญาเบื้องต้นเดิม
+  if (Array.isArray(data.metrics)) return normalizeEvaluation(data.metrics)
+  return null
+}
+
+function MetricsTable({ rows }) {
+  const hasNmae = rows.some((row) => row.test.nmae !== null)
+  return (
+    <table className="metrics-table">
+      <thead>
+        <tr>
+          <th>โมเดล</th>
+          <th>MAE</th>
+          <th>RMSE</th>
+          <th>R²</th>
+          {hasNmae && <th>nMAE</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.name}>
+            <td>{row.name}</td>
+            <td>{formatMetric(row.test.mae)}</td>
+            <td>{formatMetric(row.test.rmse)}</td>
+            <td>{formatMetric(row.test.r2)}</td>
+            {hasNmae && <td>{formatMetric(row.test.nmae)}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
 
 /**
  * ประเมินโมเดล (Project.md §10.3 · ดีไซน์ Figma "Solar-Energy-UI")
- * ตาราง MAE/RMSE/R² จาก GET /api/v1/models/metrics — ห้ามใส่ค่าปลอม (§19)
+ * ตารางเทียบ RF/XGB + baseline จาก API จริง — ห้ามใส่ค่าปลอม (Project.md §19)
  * กราฟ Actual vs Predicted รอ endpoint ที่ส่งค่าจริง/ค่าทำนายมา
  */
 export default function ModelEvaluation() {
-  const [metrics, setMetrics] = useState([])
+  const [evaluation, setEvaluation] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -46,8 +136,7 @@ export default function ModelEvaluation() {
     let cancelled = false
     getModelMetrics()
       .then((data) => {
-        if (cancelled) return
-        setMetrics(Array.isArray(data) ? data : (data?.metrics ?? []))
+        if (!cancelled) setEvaluation(normalizeEvaluation(data))
       })
       .catch((err) => {
         if (!cancelled) setError(err.message)
@@ -59,14 +148,6 @@ export default function ModelEvaluation() {
       cancelled = true
     }
   }, [])
-
-  // จัดกลุ่มตามงาน (รายชั่วโมง/รายวัน) — กลุ่มที่ไม่เข้าพวกแสดงใน "อื่น ๆ"
-  const grouped = EVAL_GROUPS.map((group) => ({
-    ...group,
-    metrics: metrics.filter(group.match),
-  }))
-  const groupedIds = new Set(grouped.flatMap((group) => group.metrics))
-  const otherMetrics = metrics.filter((metric) => !groupedIds.has(metric))
 
   return (
     <>
@@ -83,8 +164,8 @@ export default function ModelEvaluation() {
         <article className="card">
           <h2 style={{ margin: 0, fontSize: '1rem' }}>หลักการประเมิน</h2>
           <p>
-            เปรียบเทียบโมเดล Random Forest และ XGBoost โดยแบ่งชุดทดสอบตามลำดับเวลา
-            (time-based holdout) และวัดด้วย MAE, RMSE และ R²
+            เปรียบเทียบโมเดล Random Forest และ XGBoost กับ baseline (climatology)
+            โดยแบ่งชุดทดสอบตามลำดับเวลา (time-based split) และวัดด้วย MAE, RMSE, R² และ nMAE
           </p>
         </article>
         <article className="card">
@@ -102,117 +183,98 @@ export default function ModelEvaluation() {
           โหลดผลประเมินไม่สำเร็จ: {error}
         </p>
       )}
-      {!loading && !error && metrics.length === 0 && (
+      {!loading && !error && !evaluation && (
         <p className="state-empty">
-          ยังไม่มีข้อมูล — ตาราง MAE / RMSE / R² จะแสดงเมื่อเชื่อมต่อ API ผลประเมินโมเดลแล้ว
+          ยังไม่มีข้อมูล — ตาราง MAE / RMSE / R² / nMAE จะแสดงเมื่อเชื่อมต่อ API ผลประเมินโมเดลแล้ว
         </p>
       )}
 
-      {grouped
-        .filter((group) => group.metrics.length > 0)
-        .map((group) => (
-          <section key={group.key}>
-            <h2 className="eval-section-title">{group.title}</h2>
-            <div className="eval-layout">
-              <article className="card">
-                <div className="card-header">
-                  <div>
-                    <h2 style={{ margin: 0, fontSize: '1rem' }}>{group.cardTitle}</h2>
-                    <p className="card-sub">{group.cardSub}</p>
-                  </div>
-                  <span className="badge">{group.unit}</span>
-                </div>
-
-                <table className="metrics-table">
-                  <thead>
-                    <tr>
-                      <th>โมเดล</th>
-                      <th>เวอร์ชัน</th>
-                      <th>MAE</th>
-                      <th>RMSE</th>
-                      <th>R²</th>
-                      <th>ช่วงข้อมูลทดสอบ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.metrics.map((metric) => (
-                      <tr key={`${metric.model_name}-${metric.model_version}`}>
-                        <td>{metric.model_name}</td>
-                        <td>{metric.model_version}</td>
-                        <td>{formatMetric(metric.mae)}</td>
-                        <td>{formatMetric(metric.rmse)}</td>
-                        <td>{formatMetric(metric.r2)}</td>
-                        <td>{metric.test_period ?? '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                <h3 style={{ fontSize: '0.9rem', margin: '14px 0 0' }}>ค่าจริงเทียบค่าทำนาย</h3>
-                <div className="chart-placeholder">
-                  แสดงกราฟ Actual vs Predicted เมื่อ API มี endpoint ส่งค่าจริง/ค่าทำนายบน test set
-                  (ห้ามใช้ข้อมูลจำลอง ตาม Project.md §19)
-                </div>
-              </article>
-
-              <aside className="card">
-                <h2 style={{ margin: '0 0 6px', fontSize: '1rem' }}>ข้อมูลประกอบ</h2>
-                {group.aside.map((row) => (
-                  <div className="info-kv" key={row.label}>
-                    <strong>{row.label}: {row.value}</strong>
-                    <span>{row.note}</span>
-                  </div>
-                ))}
-                {group.metrics[0]?.model_version && (
-                  <div className="info-kv">
-                    <strong>เวอร์ชันที่แสดง: {group.metrics[0].model_version}</strong>
-                  </div>
-                )}
-                {group.metrics[0]?.test_period && (
-                  <div className="info-kv">
-                    <strong>ช่วงเวลาชุดทดสอบ</strong>
-                    <span>{group.metrics[0].test_period}</span>
-                  </div>
-                )}
-                <div className="info-kv">
-                  <strong>การใช้งานในประเทศไทย</strong>
-                  <span>ผลอาจต่างกันตามสภาพอากาศและระบบติดตั้งจริง</span>
-                </div>
-              </aside>
-            </div>
-          </section>
-        ))}
-
-      {otherMetrics.length > 0 && (
+      {evaluation && evaluation.rows.length > 0 && (
         <section>
-          <h2 className="eval-section-title">ผลประเมินอื่น ๆ</h2>
+          <h2 className="eval-section-title">{evaluation.taskTitle}</h2>
+
           <div className="eval-layout">
             <article className="card">
-              <table className="metrics-table">
-                <thead>
-                  <tr>
-                    <th>โมเดล</th>
-                    <th>เวอร์ชัน</th>
-                    <th>MAE</th>
-                    <th>RMSE</th>
-                    <th>R²</th>
-                    <th>ช่วงข้อมูลทดสอบ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {otherMetrics.map((metric) => (
-                    <tr key={`${metric.model_name}-${metric.model_version}`}>
-                      <td>{metric.model_name}</td>
-                      <td>{metric.model_version}</td>
-                      <td>{formatMetric(metric.mae)}</td>
-                      <td>{formatMetric(metric.rmse)}</td>
-                      <td>{formatMetric(metric.r2)}</td>
-                      <td>{metric.test_period ?? '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="card-header">
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1rem' }}>
+                    เปรียบเทียบโมเดลบน test set รวม
+                  </h2>
+                  {evaluation.meta && (
+                    <p className="card-sub">
+                      โมเดลที่เลือกใช้: {MODEL_LABELS[evaluation.meta.selected] ?? evaluation.meta.selected}
+                      {' · '}
+                      เวอร์ชัน {evaluation.meta.version} · {evaluation.meta.split}
+                    </p>
+                  )}
+                </div>
+                {evaluation.unit && <span className="badge">{evaluation.unit}</span>}
+              </div>
+
+              <MetricsTable rows={evaluation.rows} />
+
+              {evaluation.rows.some((row) => row.conditions.length > 0) && (
+                <>
+                  <h3 style={{ fontSize: '0.9rem', margin: '14px 0 0' }}>
+                    แยกตามเงื่อนไข (กลางคืน / ต่อโรง)
+                  </h3>
+                  <table className="metrics-table">
+                    <thead>
+                      <tr>
+                        <th>โมเดล</th>
+                        <th>เงื่อนไข</th>
+                        <th>MAE</th>
+                        <th>RMSE</th>
+                        <th>R²</th>
+                        <th>nMAE</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {evaluation.rows.flatMap((row) =>
+                        row.conditions.map((condition) => (
+                          <tr key={`${row.name}-${condition.label}`}>
+                            <td>{row.name}</td>
+                            <td>{condition.label}</td>
+                            <td>{formatMetric(condition.metrics.mae)}</td>
+                            <td>{formatMetric(condition.metrics.rmse)}</td>
+                            <td>{formatMetric(condition.metrics.r2)}</td>
+                            <td>{formatMetric(condition.metrics.nmae)}</td>
+                          </tr>
+                        )),
+                      )}
+                    </tbody>
+                  </table>
+                </>
+              )}
+
+              <h3 style={{ fontSize: '0.9rem', margin: '14px 0 0' }}>ค่าจริงเทียบค่าทำนาย</h3>
+              <div className="chart-placeholder">
+                แสดงกราฟ Actual vs Predicted เมื่อ API มี endpoint ส่งค่าจริง/ค่าทำนายบน test set
+                (ห้ามใช้ข้อมูลจำลอง ตาม Project.md §19)
+              </div>
             </article>
+
+            <aside className="card">
+              <h2 style={{ margin: '0 0 6px', fontSize: '1rem' }}>ข้อมูลประกอบ</h2>
+              <div className="info-kv">
+                <strong>ชุดข้อมูล: Kaggle · Solar Power Generation Data</strong>
+                <span>ข้อมูลกำลังผลิตและสภาพแวดล้อมจากโรงไฟฟ้า 2 แห่งในอินเดีย</span>
+              </div>
+              <div className="info-kv">
+                <strong>ข้อมูลอากาศ: Open-Meteo</strong>
+                <span>พยากรณ์อากาศรายชั่วโมงสำหรับพื้นที่ที่เลือก</span>
+              </div>
+              {evaluation.rows[0]?.testPeriod && (
+                <div className="info-kv">
+                  <strong>การแบ่งชุดข้อมูล</strong>
+                  <span>{evaluation.rows[0].testPeriod}</span>
+                </div>
+              )}
+              <div className="info-kv">
+                <strong>การใช้งานในประเทศไทย</strong>
+                <span>ผลอาจต่างกันตามสภาพอากาศ ขนาดระบบ แผง และอินเวอร์เตอร์จริง</span>
+              </div>
+            </aside>
           </div>
         </section>
       )}
