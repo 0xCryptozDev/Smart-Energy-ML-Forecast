@@ -66,3 +66,17 @@ export function getForecastHistory(params = {}) {
 export function getModelMetrics() {
   return request('/models/metrics')
 }
+
+/** GET /health — สถานะ backend (root path ไม่อยู่ใต้ /api/v1) ใช้แสดงจุดสถานะใน sidebar */
+export async function getHealth() {
+  let response
+  try {
+    response = await fetch('/health', { headers: { 'Content-Type': 'application/json' } })
+  } catch {
+    throw new Error('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้ กรุณาลองใหม่ภายหลัง')
+  }
+  if (!response.ok) {
+    throw new Error(`คำขอล้มเหลว (HTTP ${response.status})`)
+  }
+  return response.json()
+}
