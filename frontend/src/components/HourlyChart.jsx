@@ -2,6 +2,7 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  ReferenceDot,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -45,6 +46,12 @@ export default function HourlyChart({ data = [] }) {
     }
   })
 
+  // จุด peak ของซีรีส์ — หมุดบนกราฟคือหลักฐานของตัวเลข "กำลังผลิตสูงสุด" ที่การ์ดข้าง ๆ พูดถึง
+  const peak = points.reduce(
+    (best, p) => (!best || p.powerKw > best.powerKw ? p : best),
+    null,
+  )
+
   return (
     <div className="chart-container">
       <ResponsiveContainer width="100%" height={280}>
@@ -80,6 +87,17 @@ export default function HourlyChart({ data = [] }) {
             activeDot={{ r: 3.5, strokeWidth: 2, stroke: '#fff' }}
             isAnimationActive={false}
           />
+          {peak &&
+            points.filter((p) => p.label === peak.label).length === 1 && (
+              <ReferenceDot
+                x={peak.label}
+                y={peak.powerKw}
+                r={4}
+                fill={CHART_COLORS.line}
+                stroke="#fff"
+                strokeWidth={1.5}
+              />
+            )}
         </AreaChart>
       </ResponsiveContainer>
     </div>

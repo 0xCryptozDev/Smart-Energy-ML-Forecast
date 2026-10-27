@@ -30,9 +30,16 @@
   --pill-warning-border: #fde68a;
   --radius-card: 8px;
   --radius-control: 6px;
-  --gap: 12px;
+  --gap: 16px;
   --card-pad: 20px;
   --pad: 32px;
+
+  /* motion tokens (references/motion.md) — ฟีดแบ็กเท่านั้นบน app screen */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-press: 140ms;
+  --t-hover: 180ms;
+  --t-ui: 240ms;
+  --stagger-item: 70ms;
 }
 
 body {
@@ -159,10 +166,17 @@ select {
   font-size: 0.9rem;
   cursor: pointer;
   text-align: left;
+  transition: background-color var(--t-hover) ease, color var(--t-hover) ease, transform var(--t-press) var(--ease-out);
 }
 
-.nav-item:hover {
-  background: var(--raised);
+.nav-item:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) {
+  .nav-item:hover {
+    background: var(--raised);
+  }
 }
 
 .nav-item.active {
@@ -294,7 +308,7 @@ select {
 /* ---------- Filter bar (Dashboard) ---------- */
 .filter-bar {
   display: flex;
-  gap: 14px;
+  gap: var(--gap);
   flex-wrap: wrap;
   align-items: flex-end;
   margin-bottom: 12px;
@@ -364,6 +378,7 @@ select {
   font-size: 0.9rem;
   cursor: pointer;
   white-space: nowrap;
+  transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease;
 }
 
 .button-primary:hover:not(:disabled) {
@@ -371,6 +386,7 @@ select {
 }
 
 .button-primary:active:not(:disabled) {
+  transform: scale(0.97);
   background: #2e2e2e;
 }
 
@@ -388,10 +404,15 @@ select {
   border-radius: var(--radius-control);
   font-size: 0.85rem;
   cursor: pointer;
+  transition: transform var(--t-press) var(--ease-out), border-color var(--t-hover) ease, background-color var(--t-hover) ease;
 }
 
 .button-secondary:hover:not(:disabled) {
   border-color: var(--text);
+}
+
+.button-secondary:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .button-secondary:disabled {
@@ -656,7 +677,7 @@ select {
 /* ---------- History ---------- */
 .history-filters {
   display: flex;
-  gap: 14px;
+  gap: var(--gap);
   flex-wrap: wrap;
   margin-bottom: var(--gap);
 }
@@ -696,6 +717,13 @@ select {
 
 .history-table tbody tr {
   cursor: pointer;
+  transition: background-color var(--t-hover) ease;
+}
+
+@media (hover: hover) {
+  .history-table tbody tr:hover {
+    background: var(--raised);
+  }
 }
 
 .history-table tbody tr.row-selected td,
@@ -840,6 +868,32 @@ select {
   color: var(--muted);
 }
 
+/* ---------- Skeleton loading (§11): แท่งเทาเงียบ ๆ ตามขนาดจริง ไม่มี shimmer ---------- */
+.skel {
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--rule);
+}
+
+.skel-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.skel-row:last-child {
+  border-bottom: none;
+}
+
+.results-skeleton .skel-meta {
+  display: flex;
+  gap: var(--gap);
+  margin-bottom: 16px;
+}
+
 /* ---------- แบนเนอร์โหมดตัวอย่าง UI (?preview=1) ---------- */
 .preview-banner {
   display: flex;
@@ -856,11 +910,12 @@ select {
   flex-shrink: 0;
 }
 
-/* ---------- Motion: ตอบ action เท่านั้น (ผลพยากรณ์มาถึงหลังกดปุ่ม) ---------- */
+/* ---------- Motion: ฟีดแบ็กเท่านั้น (กด/ชี้/เมนูเปิด/แถวมาถึง) ----------
+   ผลพยากรณ์มาถึงหลังกดปุ่ม — ไต่ขึ้นทีละบล็อก stagger 70ms (list-item stagger) */
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -868,8 +923,40 @@ select {
   }
 }
 
-.results-flow {
-  animation: rise-in 0.24s ease-out both;
+@media (prefers-reduced-motion: no-preference) {
+  .results-flow > * {
+    animation: rise-in 360ms var(--ease-out) both;
+  }
+
+  .results-flow > :nth-child(2) {
+    animation-delay: var(--stagger-item);
+  }
+
+  .results-flow > :nth-child(3) {
+    animation-delay: calc(var(--stagger-item) * 2);
+  }
+
+  /* เปลี่ยนหน้า (แท็บ) — ฟีดแบ็กการนำทาง สั้นและเงียบ */
+  .page-enter {
+    animation: rise-in var(--t-ui) var(--ease-out) both;
+  }
+
+  /* ชีตเมนูมือถือเปิดจากปุ่ม (transform-origin บนขวา) */
+  .mobile-sheet {
+    animation: sheet-in var(--t-ui) var(--ease-out);
+    transform-origin: top right;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* ---------- A11y helpers ---------- */

@@ -3,6 +3,7 @@ import { getForecast, getForecastHistory } from '../services/api.js'
 import HourlyChart from '../components/HourlyChart.jsx'
 import DailyChart from '../components/DailyChart.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
+import { Skeleton } from '../components/Skeleton.jsx'
 import { ChevronDownIcon } from '../components/Icons.jsx'
 
 const PAGE_SIZE = 10
@@ -158,7 +159,25 @@ export default function History() {
         </label>
       </div>
 
-      {loading && <p className="state-loading" role="status">กำลังโหลดประวัติ…</p>}
+      {loading && (
+        <div className="card" role="status" style={{ padding: '4px var(--card-pad)' }}>
+          <span className="sr-only">กำลังโหลดประวัติ…</span>
+          <div className="skel-row" style={{ borderTop: 'none' }}>
+            <Skeleton w="24%" h={12} />
+            <Skeleton w="16%" h={12} />
+            <Skeleton w="12%" h={12} />
+            <Skeleton w="18%" h={12} />
+          </div>
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <div className="skel-row" key={row}>
+              <Skeleton w="22%" />
+              <Skeleton w="18%" />
+              <Skeleton w="10%" />
+              <Skeleton w="16%" />
+            </div>
+          ))}
+        </div>
+      )}
       {error && (
         <p role="alert" className="state-error">
           โหลดประวัติไม่สำเร็จ: {error}

@@ -138,11 +138,14 @@ export default function App() {
 
         <main className="main" id="main-content">
           <Suspense fallback={<p className="state-loading" role="status">กำลังโหลดหน้า…</p>}>
-            {activeTab === 'dashboard' && (
-              <Dashboard preview={isPreview} onOpenHistory={() => selectTab('history')} />
-            )}
-            {activeTab === 'history' && <History />}
-            {activeTab === 'evaluation' && <ModelEvaluation />}
+            {/* key = แท็บ — เปลี่ยนแท็บแล้วหน้าใหม่ fade-rise เข้ามาเป็นฟีดแบ็กการนำทาง */}
+            <div className="page-enter" key={activeTab}>
+              {activeTab === 'dashboard' && (
+                <Dashboard preview={isPreview} onOpenHistory={() => selectTab('history')} />
+              )}
+              {activeTab === 'history' && <History />}
+              {activeTab === 'evaluation' && <ModelEvaluation />}
+            </div>
           </Suspense>
         </main>
       </div>

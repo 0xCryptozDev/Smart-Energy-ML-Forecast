@@ -31,11 +31,12 @@ export function usePrefersReducedMotion() {
   return reduced
 }
 
-/** tooltip แบน ๆ ตามสเปก: กล่องเรียบ ขอบ 1px ไม่มีเงา ไม่มีหัวลูกศร */
+/** tooltip ลอยได้ (popover) — ขอบ 1px + เงาเบา ๆ ได้ตามกฎ "what floats may shadow" */
 export const TOOLTIP_PROPS = {
   contentStyle: {
     borderRadius: 6,
     border: '1px solid #e6e6e6',
+    boxShadow: '0 4px 16px -8px rgba(20, 20, 20, 0.24)',
     fontSize: 12,
     background: '#ffffff',
   },

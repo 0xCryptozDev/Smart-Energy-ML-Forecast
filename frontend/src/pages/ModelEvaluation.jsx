@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getModelMetrics } from '../services/api.js'
+import { Skeleton } from '../components/Skeleton.jsx'
 
 /** จัดรูปเลข metric (แสดง - ถ้าไม่ใช่ตัวเลข) */
 function formatMetric(value) {
@@ -182,7 +183,20 @@ export default function ModelEvaluation() {
         </article>
       </div>
 
-      {loading && <p className="state-loading" role="status">กำลังโหลดผลประเมินโมเดล…</p>}
+      {loading && (
+        <div className="card" role="status" style={{ maxWidth: 760 }}>
+          <span className="sr-only">กำลังโหลดผลประเมินโมเดล…</span>
+          <Skeleton w={220} h={16} style={{ marginBottom: 14 }} />
+          {[0, 1, 2, 3].map((row) => (
+            <div className="skel-row" key={row}>
+              <Skeleton w="30%" />
+              <Skeleton w="14%" />
+              <Skeleton w="14%" />
+              <Skeleton w="10%" />
+            </div>
+          ))}
+        </div>
+      )}
       {error && (
         <p role="alert" className="state-error">
           โหลดผลประเมินไม่สำเร็จ: {error}

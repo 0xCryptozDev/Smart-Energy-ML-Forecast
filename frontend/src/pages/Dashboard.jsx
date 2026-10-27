@@ -3,6 +3,7 @@ import { getLocations, getForecastHistory, postForecast } from '../services/api.
 import HourlyChart from '../components/HourlyChart.jsx'
 import DailyChart from '../components/DailyChart.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
+import { Skeleton } from '../components/Skeleton.jsx'
 import { normalizeRecommendations } from '../utils/recommendedHours.js'
 import { ChevronDownIcon } from '../components/Icons.jsx'
 import { SAMPLE_FORECAST } from '../preview/sampleForecast.js'
@@ -261,7 +262,21 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
           เกิดข้อผิดพลาด: {forecastError}
         </p>
       )}
-      {loading && <p className="state-loading" role="status">กำลังประมวลผลพยากรณ์…</p>}
+      {loading && !hasResult && (
+        <div className="card results-skeleton" role="status">
+          <span className="sr-only">กำลังประมวลผลพยากรณ์…</span>
+          <div className="skel-meta">
+            <Skeleton w="18%" h={12} />
+            <Skeleton w="18%" h={12} />
+            <Skeleton w="18%" h={12} />
+            <Skeleton w="18%" h={12} />
+          </div>
+          <Skeleton h={216} />
+        </div>
+      )}
+      {loading && hasResult && (
+        <p className="state-loading" role="status">กำลังพยากรณ์รอบใหม่…</p>
+      )}
 
       {!loading && !hasResult && !forecastError && (
         <div className="empty-layout">
