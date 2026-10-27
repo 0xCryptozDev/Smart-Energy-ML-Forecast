@@ -1,25 +1,31 @@
-/* Solar Energy · ML Forecast — app-screen style "achromatic-ledger" (tasteskill v2)
-   chrome ไร้สี · หมึกเป็นหลัก · สีเดียวคือสีแดด (accent) ลงบน data หลักเท่านั้น
-   พื้นผิวแบน แยกด้วยเส้น 1px / ขั้นโทน ไม่มีเงา · radius คู่ตึง (8/6) */
+/* Solar Energy · ML Forecast — คืนต้นแบบ .taste-skill/before (ui-ux-pro-max)
+   แสงแดดลง chrome: badge โลโก้ + ปุ่มหลัก gradient ดวงอาทิตย์ · pill เมนู active เข้ม
+   การ์ดขาวเงานุ่ม · แก้จุดที่ audit ของ before ติด: contrast ≥ 4.5:1, เงาหนัก → เงานุ่ม */
 
 * {
   box-sizing: border-box;
 }
 
 :root {
-  --ground: #f8f8f8;
+  --ground: #f1f5f9;
   --surface: #ffffff;
-  --raised: #f1f1f1;
-  --active: #ececec; /* nav pill / selected row */
-  --border: #e6e6e6;
-  --rule: #f0f0f0;
-  --control: #d4d4d4;
-  --control-hover: #b9b9b9;
+  --raised: #f1f5f9; /* hover บนพื้นขาว */
+  --active: #e8eef5; /* แถวที่เลือกในตาราง */
+  --border: #e2e8f0;
+  --rule: #eef2f7;
+  --control: #cbd5e1;
+  --control-hover: #94a3b8;
   --negative-border: #f2cfcf;
-  --grid: #e5e5e5;
-  --text: #141414;
-  --muted: #6b6b6b;
-  --accent: #c2410c; /* สีแดด — เส้นกราฟกำลังผลิต (data หลัก) ไม่ลงบน chrome */
+  --grid: #e2e8f0;
+  --text: #0f172a;
+  --muted: #475569; /* slate-600 — ผ่าน 4.5:1 ทั้งบนขาวและบน ground */
+  --nav-active: #1e293b; /* pill เมนูที่ถูกเลือก — เข้มตามต้นแบบ before */
+  --nav-active-ink: #f8fafc;
+  --nav-active-icon: #f7b733;
+  --sun-from: #f7b733; /* gradient ดวงอาทิตย์ — ค่าเดียวกับปุ่ม/ตราของ before */
+  --sun-to: #eb6834;
+  --sun-ink: #431407; /* ตัวหนังสือบน gradient สว่าง — จุดเข้มสุดของ gradient ยัง ≥ 4.9:1 */
+  --accent: #ea580c; /* สีแดดบน data หลัก (เส้นกราฟกำลังผลิต) — ≥3:1 บนพื้นขาว */
   --positive: #2e7d32;
   --negative: #c4242a;
   --warning: #92400e;
@@ -30,8 +36,9 @@
   --pill-warning-bg: #fffbeb;
   --pill-warning-ink: #92400e;
   --pill-warning-border: #fde68a;
-  --radius-card: 8px;
-  --radius-control: 6px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.05);
   --gap: 16px;
   --card-pad: 20px;
   --pad: 32px;
@@ -44,6 +51,8 @@
   --t-hover: 180ms;
   --t-ui: 240ms;
   --stagger-item: 70ms;
+  /* ลูกเล่น (ผู้ใช้ขอเพิ่มโมชัน) — สปริงเด้งนิดเดียวสำหรับ pop ของตรา/ไอคอน */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 body {
@@ -63,7 +72,7 @@ select {
 }
 
 ::selection {
-  background: rgba(20, 20, 20, 0.1);
+  background: rgba(15, 23, 42, 0.1);
 }
 
 ::-webkit-scrollbar {
@@ -99,6 +108,7 @@ select {
 .sidebar {
   width: 232px;
   flex-shrink: 0;
+  background: var(--surface); /* sidebar ขาวแยกจาก ground — ต้นแบบ before */
   border-right: 1px solid var(--border);
   padding: 24px 12px 16px;
   display: flex;
@@ -117,14 +127,23 @@ select {
 }
 
 .brand-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  color: var(--accent); /* ตราสินค้า: ดวงอาทิตย์ในสีแดด — ที่เดียวนอกกราฟที่มีสี */
-  background: var(--raised);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: #fff; /* ดวงอาทิตย์ขาวบน badge gradient — ตราสินค้าตามต้นแบบ before */
+  background: linear-gradient(135deg, var(--sun-from), var(--sun-to));
+  box-shadow: 0 1px 2px rgba(235, 104, 52, 0.25);
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+
+.brand-icon svg {
+  transition: transform 600ms var(--ease-spring);
+}
+
+.sidebar-brand:hover .brand-icon svg {
+  transform: rotate(90deg); /* ดวงอาทิตย์หมุนครั้งเดียวเมื่อชี้ — ลูกเล่นเบา ๆ */
 }
 
 .brand-text {
@@ -184,14 +203,25 @@ select {
 }
 
 .nav-item.active {
-  background: var(--active); /* pill เทากลาง — ป้ายชื่อคงสีเดิม */
-  color: var(--text);
+  background: var(--nav-active); /* pill เข้มตามต้นแบบ before */
+  color: var(--nav-active-ink);
+}
+
+.nav-item.active .nav-icon {
+  color: var(--nav-active-icon); /* ไอคอนสีแดดบน pill เข้ม */
 }
 
 .nav-icon {
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  transition: transform var(--t-hover) var(--ease-spring);
+}
+
+@media (hover: hover) {
+  .nav-item:hover .nav-icon {
+    transform: scale(1.15); /* ไอคอนเด้งนิดเมื่อชี้ */
+  }
 }
 
 .sidebar-status {
@@ -213,7 +243,10 @@ select {
   flex-shrink: 0;
 }
 
-.status-ok .status-dot { background: var(--positive); }
+.status-ok .status-dot {
+  background: var(--positive);
+  animation: pulse-dot 2.6s ease-out infinite; /* จุดสถานะหายใจ — สื่อว่าระบบ live */
+}
 .status-degraded .status-dot { background: var(--warning); }
 .status-down .status-dot { background: var(--negative); }
 
@@ -225,6 +258,19 @@ select {
 .main {
   padding: 32px var(--pad) 48px;
   max-width: 1220px;
+}
+
+/* ---------- ริบบิ้นชื่อระบบบนเดสก์ท็อป (ต้นแบบ before — มือถือพับเข้า mobile-bar) ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 var(--pad);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
 }
 
 /* ---------- แถบบนมือถือ (sidebar พับเข้าแถบ 48px + ชีตเมนูเต็มจอ) ---------- */
@@ -264,12 +310,13 @@ select {
   white-space: nowrap;
 }
 
-/* ---------- Cards: ขาว ขอบ 1px มุม 8 ไม่มีเงา ---------- */
+/* ---------- Cards: ขาว ขอบ 1px มุม 12 เงานุ่มไม่ลอย (ต้นแบบ before) ---------- */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   padding: var(--card-pad);
+  box-shadow: var(--shadow-card);
 }
 
 .card-header {
@@ -367,32 +414,60 @@ select {
   border-color: var(--text);
 }
 
+/* ปุ่มหลัก gradient ดวงอาทิตย์ — คืนต้นแบบ before; หมึกเข้มแทนขาวเพื่อผ่าน contrast AA
+   ลูกเล่น: hover ยกนิดพร้อมเงาแดดอุ่น + sheen วาบผ่านหนึ่งครั้ง */
 .button-primary {
+  position: relative;
+  overflow: hidden;
   min-height: 36px;
   padding: 8px 18px;
-  background: var(--text);
-  color: #fff;
+  background: linear-gradient(135deg, var(--sun-from), var(--sun-to));
+  color: var(--sun-ink); /* contrast ≥ 4.9:1 แม้จุดเข้มสุดของ gradient */
   border: none;
   border-radius: var(--radius-control);
-  font-weight: 500;
+  font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease;
+  box-shadow: 0 1px 2px rgba(235, 104, 52, 0.25); /* เงานุ่มระดับ hairline ไม่ลอย */
+  transition: transform var(--t-hover) var(--ease-out), filter var(--t-hover) ease, box-shadow var(--t-hover) ease;
+}
+
+.button-primary .btn-label {
+  position: relative;
+  z-index: 1; /* ตัวหนังสืออยู่เหนือ sheen — contrast ไม่มีทางตก */
+}
+
+.button-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.35) 50%, transparent 58%);
+  transform: translateX(-130%);
+  transition: transform 620ms var(--ease-out);
+  pointer-events: none;
 }
 
 .button-primary:hover:not(:disabled) {
-  background: #000;
+  filter: brightness(1.05) saturate(1.05);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -6px rgba(235, 104, 52, 0.5);
+}
+
+.button-primary:hover:not(:disabled)::after {
+  transform: translateX(130%);
 }
 
 .button-primary:active:not(:disabled) {
-  transform: scale(0.97);
-  background: #2e2e2e;
+  transform: translateY(0) scale(0.97);
+  filter: brightness(0.96);
 }
 
 .button-primary:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+  filter: grayscale(0.35);
+  box-shadow: none;
 }
 
 .button-secondary {
@@ -409,6 +484,7 @@ select {
 
 .button-secondary:hover:not(:disabled) {
   border-color: var(--text);
+  background: var(--raised);
 }
 
 .button-secondary:active:not(:disabled) {
@@ -877,7 +953,18 @@ select {
   display: block;
   height: 14px;
   border-radius: 4px;
-  background: var(--rule);
+  background: linear-gradient(90deg, var(--rule), #e6ebf2, var(--rule));
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite; /* โครงร่างหายใจ — รู้ทันทีว่ากำลังโหลด */
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 
 .skel-row {
@@ -950,6 +1037,58 @@ select {
     animation: sheet-in var(--t-ui) var(--ease-out);
     transform-origin: top right;
   }
+
+  /* ตราดวงอาทิตย์ pop เข้ามาตอนโหลด — ลูกเล่นเปิดตัวครั้งเดียว */
+  .brand-icon {
+    animation: pop-in 480ms var(--ease-spring) both;
+  }
+
+  /* แบนเนอร์โหมดตัวอย่างร่วงลงมาจากขอบบน */
+  .preview-banner {
+    animation: drop-in var(--t-ui) var(--ease-out) both;
+  }
+
+  /* รอบพยากรณ์ล่าสุด — แถวไต่ขึ้นไล่กันเบา ๆ (stagger 70ms) */
+  .recent-row {
+    animation: rise-in var(--t-ui) var(--ease-out) both;
+  }
+
+  .recent-row:nth-child(3) { animation-delay: var(--stagger-item); }
+  .recent-row:nth-child(4) { animation-delay: calc(var(--stagger-item) * 2); }
+  .recent-row:nth-child(5) { animation-delay: calc(var(--stagger-item) * 3); }
+  .recent-row:nth-child(6) { animation-delay: calc(var(--stagger-item) * 4); }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(-14deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(46, 125, 50, 0.45);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 6px rgba(46, 125, 50, 0);
+  }
 }
 
 @keyframes sheet-in {
@@ -1020,7 +1159,8 @@ select {
 
 /* ---------- Responsive: มือถือ — sidebar พับเป็นแถบ 48px + ชีตเต็มจอ ---------- */
 @media (max-width: 720px) {
-  .sidebar {
+  .sidebar,
+  .topbar {
     display: none;
   }
 

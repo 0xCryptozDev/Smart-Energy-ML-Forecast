@@ -152,6 +152,9 @@ export default function App() {
           </div>
         )}
 
+        {/* ริบบิ้นชื่อระบบบนเดสก์ท็อป — ต้นแบบ before (มือถือพับเข้า mobile-bar) */}
+        <div className="topbar">ระบบพยากรณ์กำลังผลิตไฟฟ้าโซลาร์เซลล์ด้วย Machine Learning</div>
+
         {isPreview && <PreviewBanner />}
 
         <main className="main" id="main-content">

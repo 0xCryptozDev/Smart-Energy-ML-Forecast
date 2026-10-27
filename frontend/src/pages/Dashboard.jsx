@@ -255,7 +255,9 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
           disabled={loading || preview}
           title={preview ? 'โหมดตัวอย่าง — ยังเรียกพยากรณ์จริงไม่ได้' : undefined}
         >
-          {loading ? 'กำลังพยากรณ์…' : preview ? 'โหมดตัวอย่าง' : 'พยากรณ์การผลิตไฟฟ้า'}
+          <span className="btn-label">
+            {loading ? 'กำลังพยากรณ์…' : preview ? 'โหมดตัวอย่าง' : 'พยากรณ์การผลิตไฟฟ้า'}
+          </span>
         </button>
       </form>
 
