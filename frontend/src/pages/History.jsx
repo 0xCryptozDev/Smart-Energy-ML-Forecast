@@ -1,27 +1,66 @@
-import { useEffect, useState } from 'react'
-import { getForecastHistory } from '../services/api.js'
+import { useEffect, useMemo, useState } from 'react'
+import { getForecast, getForecastHistory } from '../services/api.js'
+import HourlyChart from '../components/HourlyChart.jsx'
+import DailyChart from '../components/DailyChart.jsx'
+import DisclaimerNote from '../components/DisclaimerNote.jsx'
+
+const PAGE_SIZE = 10
+
+/** เวลา ISO -> วันที่+เวลาแบบอ่านง่าย (Asia/Bangkok) */
+function formatDateTime(iso) {
+  if (typeof iso !== 'string') return '-'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return date.toLocaleString('th-TH', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'Asia/Bangkok',
+  })
+}
+
+function formatNumber(value) {
+  return Number.isFinite(value) ? value.toFixed(1) : '-'
+}
+
+function peakKwOf(hourly) {
+  const peak = (hourly ?? []).reduce(
+    (best, row) => (best === null || row.power_kw > best.power_kw ? row : best),
+    null,
+  )
+  return peak ? peak.power_kw : null
+}
 
 /**
- * Forecast History (Project.md §10.2)
- * เรียก getForecastHistory() จริงทุกครั้งที่เปิดหน้า — ไม่มีข้อมูลปลอม
- * ตอนนี้ backend ยังเป็น stub ตอบ 501 จึงแสดง error alert แทนตาราง
- * และจะแสดง empty state “ยังไม่มีข้อมูล” ก็ต่อเมื่อ API ตอบสำเร็จแต่ list ว่าง
+ * ประวัติการพยากรณ์ (Project.md §10.2 · ดีไซน์ Figma "Solar-Energy-UI")
+ * ตารางด้านซ้าย + แผงรายละเอียดด้านขวา — เรียก API จริงเท่านั้น (ห้ามข้อมูลปลอม §19)
  */
 export default function History() {
   const [items, setItems] = useState([])
+  const [total, setTotal] = useState(null)
+  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+
+  // ฟิลเตอร์ฝั่งหน้าเว็บ (จากรายการที่โหลดมาแล้ว) — รอ backend รองรับ filter จริง
+  const [search, setSearch] = useState('')
+  const [provinceFilter, setProvinceFilter] = useState('')
+
+  const [selectedId, setSelectedId] = useState(null)
+  const [detail, setDetail] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState(null)
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
     setError(null)
-    getForecastHistory()
+    // pagination ตามสเปก docs/api.md — page (≥1) + page_size (1–100)
+    getForecastHistory({ page, page_size: PAGE_SIZE })
       .then((data) => {
         if (cancelled) return
-        // TODO: ตกลงรูปแบบ response กับ backend (array ตรง ๆ หรือ {items, total})
         const list = Array.isArray(data) ? data : (data?.items ?? [])
         setItems(list)
+        setTotal(Array.isArray(data) ? null : (data?.total ?? null))
       })
       .catch((err) => {
         if (!cancelled) setError(err.message)
@@ -32,12 +71,89 @@ export default function History() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [page])
+
+  function selectItem(forecastId) {
+    if (selectedId === forecastId) return
+    setSelectedId(forecastId)
+    setDetail(null)
+    setDetailError(null)
+    setDetailLoading(true)
+    getForecast(forecastId)
+      .then((data) => setDetail(data))
+      .catch((err) => setDetailError(err.message))
+      .finally(() => setDetailLoading(false))
+  }
+
+  const provinces = useMemo(() => {
+    const names = new Set(
+      items.map((item) => item.province).filter((name) => typeof name === 'string'),
+    )
+    return [...names]
+  }, [items])
+
+  const filtered = useMemo(() => {
+    const keyword = search.trim().toLowerCase()
+    return items.filter((item) => {
+      if (provinceFilter && item.province !== provinceFilter) return false
+      if (!keyword) return true
+      const haystack = [item.forecast_id, item.province, item.created_at ?? item.forecast_created_at]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(keyword)
+    })
+  }, [items, search, provinceFilter])
+
+  const selected = items.find((item) => item.forecast_id === selectedId)
+  const totalPages = total !== null ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : null
+  const canPrev = page > 1
+  const canNext = totalPages !== null ? page < totalPages : items.length === PAGE_SIZE
 
   return (
-    <section aria-labelledby="history-title">
-      <h2 id="history-title">Forecast History</h2>
-      <p className="page-hint">ประวัติการพยากรณ์ย้อนหลัง แยกตามวันที่ จังหวัด และขนาดระบบ</p>
+    <>
+      <div className="page-header">
+        <div>
+          <h1>ประวัติการพยากรณ์</h1>
+          <p className="page-sub">ค้นหาและเปิดรายละเอียดผลพยากรณ์ที่ผ่านมา</p>
+        </div>
+        <span className="page-header-meta">
+          {total !== null ? `${total} รายการ` : `${PAGE_SIZE} รายการต่อหน้า`}
+        </span>
+      </div>
+
+      <div className="history-filters">
+        <label className="field" style={{ maxWidth: 380 }}>
+          ค้นหา
+          <span className="field-control">
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="ค้นหาวันที่หรือจังหวัด"
+              aria-label="ค้นหาประวัติการพยากรณ์"
+            />
+          </span>
+        </label>
+        <label className="field" style={{ maxWidth: 240 }}>
+          จังหวัด
+          <span className="field-control">
+            <select
+              value={provinceFilter}
+              onChange={(event) => setProvinceFilter(event.target.value)}
+              aria-label="กรองตามจังหวัด"
+            >
+              <option value="">ทุกจังหวัด</option>
+              {provinces.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <span className="field-suffix" aria-hidden="true">⌄</span>
+          </span>
+        </label>
+      </div>
 
       {loading && <p className="state-loading">กำลังโหลดประวัติ…</p>}
       {error && (
@@ -50,30 +166,125 @@ export default function History() {
       )}
 
       {items.length > 0 && (
-        <table className="history-table">
-          <thead>
-            <tr>
-              <th>วันที่พยากรณ์</th>
-              <th>จังหวัด</th>
-              <th>ขนาดระบบ (kWp)</th>
-              <th>โมเดล</th>
-              <th>รายละเอียด</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.forecast_id}>
-                {/* TODO: คอลัมน์เหล่านี้ต้องตรงกับ response ของ GET /api/v1/forecasts จริง */}
-                <td>{item.forecast_created_at ?? item.created_at ?? '-'}</td>
-                <td>{item.province ?? '-'}</td>
-                <td>{item.system_capacity_kwp ?? '-'}</td>
-                <td>{item.model_version ?? '-'}</td>
-                <td>{item.forecast_id ?? '-'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="history-layout">
+          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            <table className="history-table">
+              <thead>
+                <tr>
+                  <th>วันที่พยากรณ์</th>
+                  <th>จังหวัด</th>
+                  <th>กำลังติดตั้ง (kWp)</th>
+                  <th>โมเดล</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((item) => (
+                  <tr
+                    key={item.forecast_id}
+                    className={selectedId === item.forecast_id ? 'row-selected' : ''}
+                    onClick={() => selectItem(item.forecast_id)}
+                  >
+                    <td>{formatDateTime(item.forecast_created_at ?? item.created_at)}</td>
+                    <td>{item.province ?? '-'}</td>
+                    <td>{formatNumber(item.system_capacity_kwp)}</td>
+                    <td>{item.model_version ?? '-'}</td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={4} style={{ color: '#7b8794' }}>
+                      ไม่พบรายการที่ตรงกับเงื่อนไข
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+
+            <div className="pagination" style={{ padding: '0 12px 12px' }}>
+              <button type="button" disabled={!canPrev} onClick={() => setPage((p) => p - 1)}>
+                ก่อนหน้า
+              </button>
+              <span className="pagination-info">
+                หน้า {page}
+                {totalPages !== null ? ` / ${totalPages}` : ''}
+              </span>
+              <button type="button" disabled={!canNext} onClick={() => setPage((p) => p + 1)}>
+                ถัดไป
+              </button>
+            </div>
+          </div>
+
+          <aside className="card">
+            {!selectedId && (
+              <p className="state-empty" style={{ margin: 0 }}>
+                เลือกรายการจากตารางเพื่อดูรายละเอียดรอบพยากรณ์
+              </p>
+            )}
+
+            {selectedId && (
+              <>
+                <h2 className="detail-title">รายละเอียดรอบพยากรณ์</h2>
+                <p className="detail-sub">
+                  {selected?.forecast_id
+                    ? `${selected.forecast_id} · ${formatDateTime(
+                        selected.forecast_created_at ?? selected.created_at,
+                      )}`
+                    : selectedId}
+                </p>
+
+                {detailLoading && <p className="state-loading">กำลังโหลดรายละเอียด…</p>}
+                {detailError && (
+                  <p role="alert" className="state-error">
+                    โหลดรายละเอียดไม่สำเร็จ: {detailError}
+                  </p>
+                )}
+
+                {detail && (
+                  <>
+                    <div className="kv-row">
+                      <span>จังหวัด</span>
+                      <strong>{detail.province ?? '-'}</strong>
+                    </div>
+                    <div className="kv-row">
+                      <span>กำลังติดตั้ง</span>
+                      <strong>{formatNumber(detail.system_capacity_kwp)} kWp</strong>
+                    </div>
+                    <div className="kv-row">
+                      <span>กำลังสูงสุดรายชั่วโมง</span>
+                      <strong>
+                        {peakKwOf(detail.hourly) !== null
+                          ? `${peakKwOf(detail.hourly).toFixed(1)} kW`
+                          : '-'}
+                      </strong>
+                    </div>
+                    <div className="kv-row">
+                      <span>พลังงานรายวัน (วันแรก)</span>
+                      <strong>
+                        {detail.daily?.[0]
+                          ? `${Number(detail.daily[0].energy_kwh).toFixed(1)} kWh`
+                          : '-'}
+                      </strong>
+                    </div>
+                    <div className="kv-row">
+                      <span>โมเดล</span>
+                      <strong>{detail.model_version ?? '-'}</strong>
+                    </div>
+
+                    <div className="detail-note">
+                      <DisclaimerNote text={detail.disclaimer} />
+                    </div>
+
+                    <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>กำลังผลิตรายชั่วโมง</h3>
+                    <HourlyChart data={detail.hourly ?? []} />
+                    <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>พลังงานรายวัน</h3>
+                    <DailyChart data={detail.daily ?? []} />
+                  </>
+                )}
+              </>
+            )}
+          </aside>
+        </div>
       )}
-    </section>
+    </>
   )
 }

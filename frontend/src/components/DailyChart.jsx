@@ -27,11 +27,30 @@ export default function DailyChart({ data = [] }) {
     <div className="chart-container">
       <ResponsiveContainer width="100%" height={300}>
         <BarChart data={points} margin={{ top: 10, right: 20, bottom: 10, left: 10 }}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="label" />
-          <YAxis label={{ value: 'kWh', angle: -90, position: 'insideLeft' }} />
-          <Tooltip formatter={(value) => [`${value} kWh`, 'พลังงานรายวัน']} />
-          <Bar dataKey="energyKwh" fill="#4a90d9" isAnimationActive={false} />
+          <CartesianGrid stroke="#e4e7eb" vertical={false} />
+          <XAxis
+            dataKey="label"
+            tick={{ fontSize: 11, fill: '#52606d' }}
+            tickLine={false}
+            axisLine={{ stroke: '#cbd2d9' }}
+          />
+          <YAxis
+            label={{ value: 'kWh', angle: -90, position: 'insideLeft', fill: '#52606d' }}
+            tick={{ fontSize: 11, fill: '#52606d' }}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip
+            formatter={(value) => [`${value} kWh`, 'พลังงานรายวัน']}
+            cursor={{ fill: 'rgba(42, 120, 214, 0.08)' }}
+          />
+          <Bar
+            dataKey="energyKwh"
+            fill="#eb6834"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={56}
+            isAnimationActive={false}
+          />
         </BarChart>
       </ResponsiveContainer>
       <p className="meta">
