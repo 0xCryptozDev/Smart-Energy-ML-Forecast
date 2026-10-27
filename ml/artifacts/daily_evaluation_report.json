@@ -1,0 +1,118 @@
+{
+  "task": "daily_energy_kwh",
+  "selected_model": "xgboost",
+  "model_version": "daily-xgboost-v1",
+  "validation_mae": {
+    "random_forest": 20458.4141683865,
+    "xgboost": 14951.065325157437
+  },
+  "validation_baseline_mae": 26934.72933889181,
+  "test": {
+    "baseline": {
+      "rows": 9,
+      "mae": 19148.379567527507,
+      "rmse": 22443.41728252428,
+      "r2": 0.3388692394823837,
+      "nmae_mean": 0.14705319838180586
+    },
+    "random_forest": {
+      "rows": 9,
+      "mae": 16894.555220995117,
+      "rmse": 19906.311469161137,
+      "r2": 0.4798950515269138,
+      "nmae_mean": 0.12974457560359304
+    },
+    "xgboost": {
+      "rows": 9,
+      "mae": 10090.01653479975,
+      "rmse": 14362.324731946745,
+      "r2": 0.7292559759892364,
+      "nmae_mean": 0.07748797739960392
+    }
+  },
+  "parameters": {
+    "random_forest": {
+      "n_estimators": 200,
+      "max_depth": null,
+      "min_samples_leaf": 3,
+      "n_jobs": 1,
+      "random_state": 42
+    },
+    "xgboost": {
+      "n_estimators": 300,
+      "max_depth": 3,
+      "learning_rate": 0.05,
+      "objective": "reg:squarederror",
+      "n_jobs": 1,
+      "random_state": 42
+    }
+  },
+  "metadata": {
+    "target": "energy_kwh",
+    "target_unit": "kWh",
+    "preprocessing_version": "daily-weather-v1",
+    "dataset_sha256": "8513c336fba7bf729a5b14fe264f62d9f603b0ae55368a705bc01faf61a0216c",
+    "label_definition": "Measured AC_POWER (A1 kW assumption) integrated over 96 complete 15-min slots",
+    "timezone_train": "Asia/Kolkata",
+    "inference_timezone": "local civil timezone of forecast location",
+    "weather_source_train": "Kaggle observed sensors; perfect-weather proxy, not historical forecasts",
+    "weather_source_inference": "Open-Meteo hourly shortwave_radiation (W/m2), temperature_2m (C)",
+    "reference_plant_ids": [
+      4135001,
+      4136001
+    ],
+    "capacity_limitation": "Reference plant only; no known nameplate kWp, no scaling or household claims",
+    "feature_availability": "Aggregate complete target-day WEATHER FORECAST issued before day start; never measured target-day power",
+    "trained_at": "2026-10-27T07:05:45.299866+00:00",
+    "disclaimer": "ผลเป็นการประมาณเชิงทดลองจากโรงไฟฟ้าอ้างอิงในอินเดียเพียง 34 วัน การประเมินใช้ข้อมูลอากาศที่วัดจริงแทนพยากรณ์ที่ออกล่วงหน้า ยังไม่ยืนยันความแม่นยำในประเทศไทยหรือระบบตามขนาด kWp ที่ผู้ใช้กรอก ผลรายชั่วโมงและรายวันมาจากคนละโมเดลจึงอาจรวมกันไม่พอดี",
+    "validation_beats_baseline": true,
+    "library_versions": {
+      "python": "3.13.11",
+      "scikit-learn": "1.8.0",
+      "xgboost": "3.4.1",
+      "pandas": "2.2.3",
+      "joblib": "1.5.3"
+    },
+    "split": {
+      "train": {
+        "rows": 18,
+        "dates": [
+          "2020-05-16",
+          "2020-05-17",
+          "2020-05-18",
+          "2020-05-24",
+          "2020-05-30",
+          "2020-05-31",
+          "2020-06-01",
+          "2020-06-02",
+          "2020-06-04",
+          "2020-06-05",
+          "2020-06-06",
+          "2020-06-07",
+          "2020-06-08"
+        ]
+      },
+      "validation": {
+        "rows": 8,
+        "dates": [
+          "2020-06-09",
+          "2020-06-10",
+          "2020-06-11",
+          "2020-06-12"
+        ]
+      },
+      "test": {
+        "rows": 9,
+        "dates": [
+          "2020-06-13",
+          "2020-06-14",
+          "2020-06-15",
+          "2020-06-16",
+          "2020-06-17"
+        ]
+      }
+    }
+  },
+  "daily_artifact_sha256": "a6f31098ddc39118e833868acb5f971d58bd004bab47e8dc268be358276e530a",
+  "dataset_sha256": "8513c336fba7bf729a5b14fe264f62d9f603b0ae55368a705bc01faf61a0216c"
+}

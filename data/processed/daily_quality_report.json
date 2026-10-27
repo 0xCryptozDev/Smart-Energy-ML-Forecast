@@ -1,0 +1,309 @@
+{
+  "preprocessing_version": "daily-weather-v1",
+  "plants": {
+    "4135001": {
+      "duplicate_generation_rows": 0,
+      "duplicate_weather_rows": 0,
+      "accepted_days": 15,
+      "rejected": [
+        {
+          "date": "2020-05-15",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 64,
+          "valid_weather_slots": 93
+        },
+        {
+          "date": "2020-05-16",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 87,
+          "valid_weather_slots": 88
+        },
+        {
+          "date": "2020-05-19",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 79,
+          "valid_weather_slots": 93
+        },
+        {
+          "date": "2020-05-20",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 76,
+          "valid_weather_slots": 80
+        },
+        {
+          "date": "2020-05-21",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 57,
+          "valid_weather_slots": 68
+        },
+        {
+          "date": "2020-05-22",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 89,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-23",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 89,
+          "valid_weather_slots": 90
+        },
+        {
+          "date": "2020-05-25",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 93,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-26",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 91,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-27",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 91,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-28",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 90,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-29",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 65,
+          "valid_weather_slots": 79
+        },
+        {
+          "date": "2020-05-31",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 90,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-06-02",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 93,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-06-03",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 95,
+          "valid_weather_slots": 95
+        },
+        {
+          "date": "2020-06-04",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 91,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-06-05",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 92,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-06-06",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 91,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-06-17",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 94,
+          "valid_weather_slots": 96
+        }
+      ]
+    },
+    "4136001": {
+      "duplicate_generation_rows": 0,
+      "duplicate_weather_rows": 0,
+      "accepted_days": 20,
+      "rejected": [
+        {
+          "date": "2020-05-15",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 95,
+          "valid_weather_slots": 95
+        },
+        {
+          "date": "2020-05-19",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 88,
+          "valid_weather_slots": 95
+        },
+        {
+          "date": "2020-05-20",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 31,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-21",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 0,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-22",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 0,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-23",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 0,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-24",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 0,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-25",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 0,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-26",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 0,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-27",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 0,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-28",
+          "reasons": [
+            "missing_or_invalid_generation"
+          ],
+          "valid_generation_slots": 0,
+          "valid_weather_slots": 96
+        },
+        {
+          "date": "2020-05-29",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 31,
+          "valid_weather_slots": 95
+        },
+        {
+          "date": "2020-06-01",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 95,
+          "valid_weather_slots": 95
+        },
+        {
+          "date": "2020-06-03",
+          "reasons": [
+            "missing_or_invalid_generation",
+            "missing_or_invalid_weather"
+          ],
+          "valid_generation_slots": 95,
+          "valid_weather_slots": 95
+        }
+      ]
+    }
+  },
+  "sources": {
+    "Plant_1_Generation_Data.csv": "882f75f1c295946633617646cc92343ddb6fb821a2546c82f7e5cc737a13624e",
+    "Plant_1_Weather_Sensor_Data.csv": "5a16949aff6730d6d45fb64ebc7222ed17132fe5e5c7a87fb9c9b69aaeccb3f5",
+    "Plant_2_Generation_Data.csv": "6b635a8ce3996707907995257ab6bfe49ca49db7e5bc1afee54885cc5df6bebd",
+    "Plant_2_Weather_Sensor_Data.csv": "b7e40abc6b0ad07c740d379fd1081a2aee793b652ca850574187437c1c789cab"
+  },
+  "label_definition": "sum(measured plant AC_POWER kW over 96 complete 15-min slots) * 0.25h",
+  "power_unit_basis": "Inherited A1 kW assumption; requires independent source confirmation",
+  "weather_training_basis": "observed sensor weather proxy; NOT archived day-ahead forecasts",
+  "timezone": "Asia/Kolkata",
+  "accepted_days": 35,
+  "rejected_days": 33,
+  "dataset_sha256": "8513c336fba7bf729a5b14fe264f62d9f603b0ae55368a705bc01faf61a0216c"
+}

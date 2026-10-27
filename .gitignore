@@ -14,3 +14,10 @@ frontend/dist/
 # OS junk
 Thumbs.db
 .DS_Store
+
+# Local verification output
+.tmp/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
