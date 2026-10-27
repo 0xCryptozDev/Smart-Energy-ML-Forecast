@@ -89,6 +89,11 @@ function normalizeEvaluation(data) {
     }
   }
 
+  // { models: [...] } — รูปแบบจริงจาก GET /api/v1/models/metrics (docs/api.md):
+  // flat rows {model_name, model_version, mae, rmse, r2, test_period} จากการ seed
+  // evaluation reports ของทีม A+B ตอน startup
+  if (Array.isArray(data.models)) return normalizeEvaluation(data.models)
+
   // { metrics: [...] } ตามสัญญาเบื้องต้นเดิม
   if (Array.isArray(data.metrics)) return normalizeEvaluation(data.metrics)
   return null

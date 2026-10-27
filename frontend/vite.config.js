@@ -10,6 +10,11 @@ export default defineConfig({
         target: 'http://localhost:8000',
         changeOrigin: true,
       },
+      // GET /health อยู่นอก prefix /api/v1 — ต้อง proxy แยก (ใช้โดยจุดสถานะใน sidebar)
+      '/health': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
     },
   },
 })

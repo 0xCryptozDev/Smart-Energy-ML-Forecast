@@ -67,11 +67,13 @@ export function getModelMetrics() {
   return request('/models/metrics')
 }
 
-/** GET /health — สถานะ backend (root path ไม่อยู่ใต้ /api/v1) ใช้แสดงจุดสถานะใน sidebar */
+/** GET /health — สถานะ backend (root path ไม่อยู่ใต้ /api/v1) ใช้แสดงจุดสถานะใน sidebar
+ * ใช้ API_HOST เดียวกับ endpoint อื่น — โหมด compose ที่ยิงข้าม origin ตรงเข้า backend
+ * ไม่งั้น /health จะโดน frontend server ตอบเอง */
 export async function getHealth() {
   let response
   try {
-    response = await fetch('/health', { headers: { 'Content-Type': 'application/json' } })
+    response = await fetch(`${API_HOST}/health`, { headers: { 'Content-Type': 'application/json' } })
   } catch {
     throw new Error('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้ กรุณาลองใหม่ภายหลัง')
   }

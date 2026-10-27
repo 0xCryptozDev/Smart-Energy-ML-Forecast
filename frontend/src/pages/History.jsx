@@ -54,8 +54,8 @@ export default function History() {
     let cancelled = false
     setLoading(true)
     setError(null)
-    // TODO: ยืนยันพารามิเตอร์ pagination (page/limit) กับ backend (ตอนนี้ยังเป็น stub)
-    getForecastHistory({ page, limit: PAGE_SIZE })
+    // pagination ตามสเปก docs/api.md — page (≥1) + page_size (1–100)
+    getForecastHistory({ page, page_size: PAGE_SIZE })
       .then((data) => {
         if (cancelled) return
         const list = Array.isArray(data) ? data : (data?.items ?? [])
