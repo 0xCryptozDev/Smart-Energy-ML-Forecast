@@ -13,6 +13,13 @@ import datetime as dt
 
 from pydantic import BaseModel, Field
 
+# ข้อความ disclaimer default ของระบบ — ใช้เมื่อ artifact metadata ไม่มี key "disclaimer"
+# (ถ้า metadata ระบุ ให้ใช้ข้อความจาก artifact ซึ่งทีม ml เป็นเจ้าของข้อความ)
+DEFAULT_DISCLAIMER = (
+    "ผลเป็นค่าประมาณจากโมเดลทดลองที่ยังไม่ยืนยันความแม่นยำ"
+    "กับระบบจริงในประเทศไทย"
+)
+
 
 class ForecastRequest(BaseModel):
     """Request body ของ POST /api/v1/forecasts (ตามตัวอย่าง §12)"""
@@ -86,9 +93,7 @@ class ForecastResponse(BaseModel):
         description="ช่วงเวลาแนะนำใช้ไฟ จากการจัดอันดับผลรายชั่วโมง",
     )
     disclaimer: str = Field(
-        default=(
-            "ผลเป็นค่าประมาณจากโมเดลทดลองที่ยังไม่ยืนยันความแม่นยำ"
-            "กับระบบจริงในประเทศไทย"
-        ),
-        description="ข้อความแจ้งข้อจำกัดของโมเดล (FR-08)",
+        default=DEFAULT_DISCLAIMER,
+        description="ข้อความแจ้งข้อจำกัดของโมเดล (FR-08) — ใช้จาก artifact metadata "
+        'key "disclaimer" ถ้ามี มิฉะนั้นใช้ข้อความ default ของระบบ',
     )

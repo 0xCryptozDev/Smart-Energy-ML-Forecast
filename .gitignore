@@ -14,3 +14,13 @@ frontend/dist/
 # OS junk
 Thumbs.db
 .DS_Store
+
+# Cryptoz Plugin
+.cryptoz
+
+# Local verification output
+.tmp/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
