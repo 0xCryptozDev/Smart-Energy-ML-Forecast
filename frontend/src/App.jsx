@@ -3,6 +3,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import History from './pages/History.jsx'
 import ModelEvaluation from './pages/ModelEvaluation.jsx'
 import { getHealth } from './services/api.js'
+import PreviewBanner from './preview/PreviewBanner.jsx'
 
 const NAV = [
   { id: 'dashboard', icon: '⌂', label: 'ภาพรวมพยากรณ์' },
@@ -18,6 +19,10 @@ const HEALTH_TEXT = {
 }
 
 export default function App() {
+  // โหมดตัวอย่าง UI (?preview=1) — แสดงข้อมูลจำลองเพื่อดูดีไซน์เท่านั้น (ดู preview/sampleForecast.js)
+  const [isPreview] = useState(
+    () => new URLSearchParams(window.location.search).get('preview') === '1',
+  )
   const [activeTab, setActiveTab] = useState('dashboard')
   const [health, setHealth] = useState('checking')
 
@@ -69,8 +74,10 @@ export default function App() {
           </span>
         </header>
 
+        {isPreview && <PreviewBanner />}
+
         <main className="main">
-          {activeTab === 'dashboard' && <Dashboard />}
+          {activeTab === 'dashboard' && <Dashboard preview={isPreview} />}
           {activeTab === 'history' && <History />}
           {activeTab === 'evaluation' && <ModelEvaluation />}
         </main>

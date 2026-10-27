@@ -4,6 +4,7 @@ import HourlyChart from '../components/HourlyChart.jsx'
 import DailyChart from '../components/DailyChart.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
 import { normalizeRecommendations } from '../utils/recommendedHours.js'
+import { SAMPLE_FORECAST } from '../preview/sampleForecast.js'
 
 // แหล่งข้อมูลอากาศตามสเปก Project.md §3/§11 — backend ดึงพยากรณ์อากาศจาก Open-Meteo เสมอ
 const WEATHER_SOURCE = 'Open-Meteo'
@@ -43,14 +44,15 @@ function formatKwh(value) {
  * ภาพรวมพยากรณ์ (Project.md §10.1 · ดีไซน์ Figma "Solar-Energy-UI")
  * แสดงผลเฉพาะค่าที่ได้จาก API จริง (Project.md §19 — ห้าม mock ค่าพยากรณ์ใน UI)
  */
-export default function Dashboard() {
+export default function Dashboard({ preview = false }) {
   const [locations, setLocations] = useState([])
   const [locationsError, setLocationsError] = useState(null)
   const [provinceCode, setProvinceCode] = useState('')
   const [capacityKwp, setCapacityKwp] = useState(SUPPORTED_CAPACITY_KWP[0])
   const [forecastDays, setForecastDays] = useState(3)
 
-  const [forecast, setForecast] = useState(null)
+  // โหมดตัวอย่าง: เริ่มด้วยข้อมูลจำลอง (sampleForecast) — ปิดปุ่มส่งจริงไว้
+  const [forecast, setForecast] = useState(preview ? SAMPLE_FORECAST : null)
   const [loading, setLoading] = useState(false)
   const [forecastError, setForecastError] = useState(null)
 
@@ -197,8 +199,13 @@ export default function Dashboard() {
           </span>
         </label>
 
-        <button type="submit" className="button-primary" disabled={loading}>
-          {loading ? 'กำลังพยากรณ์…' : 'พยากรณ์การผลิตไฟฟ้า'}
+        <button
+          type="submit"
+          className="button-primary"
+          disabled={loading || preview}
+          title={preview ? 'โหมดตัวอย่าง — ยังเรียกพยากรณ์จริงไม่ได้' : undefined}
+        >
+          {loading ? 'กำลังพยากรณ์…' : preview ? 'โหมดตัวอย่าง' : 'พยากรณ์การผลิตไฟฟ้า'}
         </button>
       </form>
 
