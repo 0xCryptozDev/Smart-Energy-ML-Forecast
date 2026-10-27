@@ -64,7 +64,8 @@ class ForecastRun(Base):
     system_config_id: Mapped[int] = mapped_column(
         ForeignKey("solar_system_configs.id"), nullable=False
     )
-    model_version: Mapped[str] = mapped_column(String(50), nullable=False)
+    # 120 กันล้นเมื่อ hourly/daily ต่างเวอร์ชัน (format "<hourly>|<daily>")
+    model_version: Mapped[str] = mapped_column(String(120), nullable=False)
     weather_source: Mapped[str] = mapped_column(String(50), nullable=False, default="open-meteo")
     forecast_created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False  # UTC
@@ -110,6 +111,8 @@ class ForecastDaily(Base):
     # วันที่ตาม Asia/Bangkok (เก็บเป็น date ไม่มีส่วนเวลา)
     date: Mapped[date] = mapped_column(Date, nullable=False)
     predicted_energy_kwh: Mapped[float] = mapped_column(Float, nullable=False)
+    # snapshot ของอากาศรายวัน (ค่าเฉลี่ย/ผลรวมที่ใช้เป็น feature ของโมเดลรายวัน)
+    weather_snapshot_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     forecast_run: Mapped[ForecastRun] = relationship(back_populates="daily_predictions")
 
