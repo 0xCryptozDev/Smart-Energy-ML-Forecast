@@ -57,7 +57,7 @@
 body {
   margin: 0;
   font-family:
-    "Plus Jakarta Sans", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
+    'Plus Jakarta Sans', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.55;
   background: var(--ground);
@@ -136,7 +136,8 @@ select {
   height: 38px;
   border-radius: 12px;
   color: #fff;
-  background: linear-gradient(135deg, var(--brand-from), var(--brand-to)); /* taste-skill-ignore — ตราโลโก้/ดวงอาทิตย์ประกอบ: ตัวตนแบรนด์ จุดเดียวที่เก็บ gradient */
+  /* prettier-ignore */
+  background: linear-gradient(135deg, var(--brand-from), var(--brand-to)); /* taste-skill-ignore — ตราโลโก้: ตัวตนแบรนด์ จุดเดียวที่เก็บ gradient */
   box-shadow: 0 1px 2px rgba(235, 104, 52, 0.25);
   display: grid;
   place-items: center;
@@ -788,7 +789,7 @@ select {
 }
 
 .state-loading::before {
-  content: "";
+  content: '';
   width: 14px;
   height: 14px;
   flex-shrink: 0;
@@ -899,7 +900,7 @@ select {
 }
 
 .history-table tbody tr.row-selected td,
-.history-table tbody tr[aria-current="true"] td {
+.history-table tbody tr[aria-current='true'] td {
   background: var(--active);
 }
 
@@ -1048,7 +1049,8 @@ select {
   display: block;
   height: 14px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--rule), #f4f1e6, var(--rule)); /* taste-skill-ignore — skeleton shimmer: สัญญาณกำลังโหลด */
+  /* prettier-ignore */
+  background: linear-gradient(90deg, var(--rule), #f4f1e6, var(--rule)); /* taste-skill-ignore — skeleton: สัญญาณกำลังโหลด */
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
 }
@@ -1439,4 +1441,9 @@ select {
   .nav-status-text {
     display: none;
   }
+}
+
+/* ตัวเลขใหญ่ในการ์ดกราฟรายชั่วโมง (ตำแหน่งเดียวกับ "12.8 kWh" ในรูปอ้างอิง) */
+.chart-stat {
+  margin: 2px 0 10px;
 }

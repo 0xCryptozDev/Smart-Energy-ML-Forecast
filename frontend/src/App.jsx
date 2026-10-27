@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { getHealth } from "./services/api.js";
-import PreviewBanner from "./preview/PreviewBanner.jsx";
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { getHealth } from './services/api.js'
+import PreviewBanner from './preview/PreviewBanner.jsx'
 import {
   ChartIcon,
   ClockIcon,
@@ -8,25 +8,25 @@ import {
   HomeIcon,
   MenuIcon,
   SunIcon,
-} from "./components/Icons.jsx";
+} from './components/Icons.jsx'
 
 // แยกโหลดเป็นรายหน้า — หน้าประเมินโมเดลไม่พึ่ง recharts จึงไม่ต้องโหลดกราฟ
-const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
-const History = lazy(() => import("./pages/History.jsx"));
-const ModelEvaluation = lazy(() => import("./pages/ModelEvaluation.jsx"));
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
+const History = lazy(() => import('./pages/History.jsx'))
+const ModelEvaluation = lazy(() => import('./pages/ModelEvaluation.jsx'))
 
 const NAV = [
-  { id: "dashboard", Icon: HomeIcon, label: "ภาพรวมพยากรณ์" },
-  { id: "history", Icon: ClockIcon, label: "ประวัติพยากรณ์" },
-  { id: "evaluation", Icon: ChartIcon, label: "ประเมินโมเดล" },
-];
+  { id: 'dashboard', Icon: HomeIcon, label: 'ภาพรวมพยากรณ์' },
+  { id: 'history', Icon: ClockIcon, label: 'ประวัติพยากรณ์' },
+  { id: 'evaluation', Icon: ChartIcon, label: 'ประเมินโมเดล' },
+]
 
 const HEALTH_TEXT = {
-  ok: "ระบบพยากรณ์พร้อมใช้งาน",
-  degraded: "โหลดโมเดลไม่ครบ",
-  down: "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้",
-  checking: "กำลังตรวจสอบสถานะ…",
-};
+  ok: 'ระบบพยากรณ์พร้อมใช้งาน',
+  degraded: 'โหลดโมเดลไม่ครบ',
+  down: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',
+  checking: 'กำลังตรวจสอบสถานะ…',
+}
 
 /** ปุ่มเมนูหลัก — ใช้ทั้งในแถบบนเดสก์ท็อปและชีตมือถือ */
 function NavList({ activeTab, onSelect }) {
@@ -36,8 +36,8 @@ function NavList({ activeTab, onSelect }) {
         <button
           key={item.id}
           type="button"
-          className={`nav-item${activeTab === item.id ? " active" : ""}`}
-          aria-current={activeTab === item.id ? "page" : undefined}
+          className={`nav-item${activeTab === item.id ? ' active' : ''}`}
+          aria-current={activeTab === item.id ? 'page' : undefined}
           onClick={() => onSelect(item.id)}
         >
           <span className="nav-icon" aria-hidden="true">
@@ -47,7 +47,7 @@ function NavList({ activeTab, onSelect }) {
         </button>
       ))}
     </nav>
-  );
+  )
 }
 
 /** สถานะระบบ — pill ขาวมุมขวาบน (ข้อความซ่อนบนจอแคบ เหลือจุดสถานะ) */
@@ -60,48 +60,48 @@ function StatusPill({ health }) {
       </span>
       <span className="sr-only">{HEALTH_TEXT[health]}</span>
     </div>
-  );
+  )
 }
 
 export default function App() {
   // โหมดตัวอย่าง UI (?preview=1) — แสดงข้อมูลจำลองเพื่อดูดีไซน์เท่านั้น (ดู preview/sampleForecast.js)
   const [isPreview] = useState(
-    () => new URLSearchParams(window.location.search).get("preview") === "1",
-  );
-  const [activeTab, setActiveTab] = useState("dashboard");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [health, setHealth] = useState("checking");
-  const sheetCloseRef = useRef(null);
-  const menuButtonRef = useRef(null);
+    () => new URLSearchParams(window.location.search).get('preview') === '1'
+  )
+  const [activeTab, setActiveTab] = useState('dashboard')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [health, setHealth] = useState('checking')
+  const sheetCloseRef = useRef(null)
+  const menuButtonRef = useRef(null)
 
   // ชีตเปิด: โฟกัสเข้าปุ่มปิด + Escape ปิดแล้วส่งโฟกัสกลับปุ่มเมนู
   useEffect(() => {
-    if (!menuOpen) return;
-    sheetCloseRef.current?.focus();
+    if (!menuOpen) return
+    sheetCloseRef.current?.focus()
     const onKey = (event) => {
-      if (event.key === "Escape") {
-        setMenuOpen(false);
-        menuButtonRef.current?.focus();
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        menuButtonRef.current?.focus()
       }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [menuOpen]);
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   // สถานะจาก GET /health จริง — ไม่อ้างว่าพร้อมใช้งานเองโดยไม่ตรวจ
   useEffect(() => {
     getHealth()
       .then((data) =>
         setHealth(
-          data?.status === "ok" && data?.models_loaded ? "ok" : "degraded",
-        ),
+          data?.status === 'ok' && data?.models_loaded ? 'ok' : 'degraded'
+        )
       )
-      .catch(() => setHealth("down"));
-  }, []);
+      .catch(() => setHealth('down'))
+  }, [])
 
   function selectTab(id) {
-    setActiveTab(id);
-    setMenuOpen(false);
+    setActiveTab(id)
+    setMenuOpen(false)
   }
 
   return (
@@ -140,7 +140,7 @@ export default function App() {
           ref={menuButtonRef}
           className="mobile-menu"
           aria-expanded={menuOpen}
-          aria-label={menuOpen ? "ปิดเมนู" : "เปิดเมนู"}
+          aria-label={menuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
           onClick={() => setMenuOpen((open) => !open)}
         >
           {menuOpen ? <CloseIcon size={18} /> : <MenuIcon size={18} />}
@@ -186,17 +186,17 @@ export default function App() {
         >
           {/* key = แท็บ — เปลี่ยนแท็บแล้วหน้าใหม่ fade-rise เข้ามาเป็นฟีดแบ็กการนำทาง */}
           <div className="page-enter" key={activeTab}>
-            {activeTab === "dashboard" && (
+            {activeTab === 'dashboard' && (
               <Dashboard
                 preview={isPreview}
-                onOpenHistory={() => selectTab("history")}
+                onOpenHistory={() => selectTab('history')}
               />
             )}
-            {activeTab === "history" && <History />}
-            {activeTab === "evaluation" && <ModelEvaluation />}
+            {activeTab === 'history' && <History />}
+            {activeTab === 'evaluation' && <ModelEvaluation />}
           </div>
         </Suspense>
       </main>
     </div>
-  );
+  )
 }

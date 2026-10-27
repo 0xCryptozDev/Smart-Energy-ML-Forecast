@@ -1,73 +1,73 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react'
 import {
   getLocations,
   getForecastHistory,
   postForecast,
-} from "../services/api.js";
-import HourlyChart from "../components/HourlyChart.jsx";
-import DailyChart from "../components/DailyChart.jsx";
-import DisclaimerNote from "../components/DisclaimerNote.jsx";
-import { Skeleton } from "../components/Skeleton.jsx";
-import { normalizeRecommendations } from "../utils/recommendedHours.js";
-import { useCountUp } from "../utils/useCountUp.js";
-import { ChevronDownIcon } from "../components/Icons.jsx";
-import SolarArt from "../components/SolarArt.jsx";
-import { SAMPLE_FORECAST } from "../preview/sampleForecast.js";
+} from '../services/api.js'
+import HourlyChart from '../components/HourlyChart.jsx'
+import DailyChart from '../components/DailyChart.jsx'
+import DisclaimerNote from '../components/DisclaimerNote.jsx'
+import { Skeleton } from '../components/Skeleton.jsx'
+import { normalizeRecommendations } from '../utils/recommendedHours.js'
+import { useCountUp } from '../utils/useCountUp.js'
+import { ChevronDownIcon } from '../components/Icons.jsx'
+import SolarArt from '../components/SolarArt.jsx'
+import { SAMPLE_FORECAST } from '../preview/sampleForecast.js'
 
 // แหล่งข้อมูลอากาศตามสเปก Project.md §3/§11 — backend ดึงพยากรณ์อากาศจาก Open-Meteo เสมอ
-const WEATHER_SOURCE = "Open-Meteo";
+const WEATHER_SOURCE = 'Open-Meteo'
 
 // capacity preset — docs/dataset.md §5 (ข้อสรุปตอบรีวิว PM 2026-10-26):
 // โมเดลไม่รับ capacity เป็น feature จึงรองรับเฉพาะขนาดโรงอ้างอิงที่วัดได้จริง
 // (ไม่ใช่ nameplate kWp — ห้ามกรอกอิสระตาม Project.md §19 ข้อ 8, ค่านอกรายการ backend ตอบ 422)
 // TODO: ย้ายไปอ่านรายการนี้จาก API (artifact metadata) เมื่อ backend เปิด endpoint ให้
-const SUPPORTED_CAPACITY_KWP = [23616, 27326];
+const SUPPORTED_CAPACITY_KWP = [23616, 27326]
 const CAPACITY_DISCLAIMER =
-  "ค่าพยากรณ์มาจากการจำลองด้วยโมเดล ML ที่ฝึกจากข้อมูลโรงไฟฟ้าในประเทศอินเดีย " +
-  "ไม่ได้มีการตรวจสอบในโรงไฟฟ้าจริงในประเทศไทย " +
-  "ซึ่งไม่ควรนำข้อมูลนี้ไประบุขนาดระบบ kWp ที่แท้จริงได้";
+  'ค่าพยากรณ์มาจากการจำลองด้วยโมเดล ML ที่ฝึกจากข้อมูลโรงไฟฟ้าในประเทศอินเดีย ' +
+  'ไม่ได้มีการตรวจสอบในโรงไฟฟ้าจริงในประเทศไทย ' +
+  'ซึ่งไม่ควรนำข้อมูลนี้ไประบุขนาดระบบ kWp ที่แท้จริงได้'
 
 /** ส่วนวันที่ (YYYY-MM-DD) จาก ISO timestamp */
 function dateOfIso(iso) {
-  return typeof iso === "string" ? iso.slice(0, 10) : "";
+  return typeof iso === 'string' ? iso.slice(0, 10) : ''
 }
 
 /** เวลา HH:MM น. แบบ Asia/Bangkok จาก ISO timestamp */
 function timeLabel(iso) {
-  if (typeof iso !== "string") return "-";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "-";
-  return `${date.toLocaleTimeString("th-TH", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Bangkok",
-  })} น.`;
+  if (typeof iso !== 'string') return '-'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '-'
+  return `${date.toLocaleTimeString('th-TH', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Bangkok',
+  })} น.`
 }
 
 /** เวลา + วันที่แบบอ่านง่าย (Asia/Bangkok) สำหรับรายการประวัติ */
 function formatRunTime(iso) {
-  if (typeof iso !== "string") return "-";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleString("th-TH", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "Asia/Bangkok",
-  });
+  if (typeof iso !== 'string') return '-'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '-'
+  return date.toLocaleString('th-TH', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'Asia/Bangkok',
+  })
 }
 
 /** เลขมีคอมมาพัน + ทศนิยม 1 ตำแหน่ง (kW / kWh) */
 function formatKw(value) {
   return Number.isFinite(value)
-    ? value.toLocaleString("th-TH", {
+    ? value.toLocaleString('th-TH', {
         minimumFractionDigits: 1,
         maximumFractionDigits: 1,
       })
-    : "-";
+    : '-'
 }
 
 function formatKwh(value) {
-  return formatKw(value);
+  return formatKw(value)
 }
 
 /**
@@ -75,119 +75,119 @@ function formatKwh(value) {
  * แสดงผลเฉพาะค่าที่ได้จาก API จริง (Project.md §19 — ห้าม mock ค่าพยากรณ์ใน UI)
  */
 export default function Dashboard({ preview = false, onOpenHistory }) {
-  const [locations, setLocations] = useState([]);
-  const [locationsError, setLocationsError] = useState(null);
-  const [provinceCode, setProvinceCode] = useState("");
-  const [capacityKwp, setCapacityKwp] = useState(SUPPORTED_CAPACITY_KWP[0]);
-  const [forecastDays, setForecastDays] = useState(3);
+  const [locations, setLocations] = useState([])
+  const [locationsError, setLocationsError] = useState(null)
+  const [provinceCode, setProvinceCode] = useState('')
+  const [capacityKwp, setCapacityKwp] = useState(SUPPORTED_CAPACITY_KWP[0])
+  const [forecastDays, setForecastDays] = useState(3)
 
   // โหมดตัวอย่าง: เริ่มด้วยข้อมูลจำลอง (sampleForecast) — ปิดปุ่มส่งจริงไว้
-  const [forecast, setForecast] = useState(preview ? SAMPLE_FORECAST : null);
-  const [loading, setLoading] = useState(false);
-  const [forecastError, setForecastError] = useState(null);
+  const [forecast, setForecast] = useState(preview ? SAMPLE_FORECAST : null)
+  const [loading, setLoading] = useState(false)
+  const [forecastError, setForecastError] = useState(null)
   // forecast_id ของรอบที่เพิ่งกดพยากรณ์ — ใช้เลือกว่าครั้งนี้ "มาถึง" ด้วยโมชันหรือไม่
-  const [freshId, setFreshId] = useState(null);
+  const [freshId, setFreshId] = useState(null)
 
   // โหลดรายชื่อจังหวัดจาก GET /api/v1/locations
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false
     getLocations()
       .then((data) => {
-        if (cancelled) return;
-        const items = Array.isArray(data) ? data : (data?.locations ?? []);
-        setLocations(items);
+        if (cancelled) return
+        const items = Array.isArray(data) ? data : (data?.locations ?? [])
+        setLocations(items)
         if (items.length > 0 && !provinceCode) {
-          setProvinceCode(items[0].province_code);
+          setProvinceCode(items[0].province_code)
         }
       })
       .catch((err) => {
-        if (!cancelled) setLocationsError(err.message);
-      });
+        if (!cancelled) setLocationsError(err.message)
+      })
     return () => {
-      cancelled = true;
-    };
+      cancelled = true
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [])
 
   const selectedProvince = locations.find(
-    (item) => item.province_code === provinceCode,
-  );
+    (item) => item.province_code === provinceCode
+  )
 
   async function handleSubmit(event) {
-    event.preventDefault();
-    const capacity = Number(capacityKwp);
+    event.preventDefault()
+    const capacity = Number(capacityKwp)
 
     if (!provinceCode) {
-      setForecastError("กรุณาเลือกจังหวัด");
-      return;
+      setForecastError('กรุณาเลือกจังหวัด')
+      return
     }
     if (!Number.isFinite(capacity) || capacity <= 0) {
-      setForecastError("กรุณาเลือกขนาดระบบจากรายการที่รองรับ");
-      return;
+      setForecastError('กรุณาเลือกขนาดระบบจากรายการที่รองรับ')
+      return
     }
 
-    setLoading(true);
-    setForecastError(null);
+    setLoading(true)
+    setForecastError(null)
     try {
       const result = await postForecast({
         province_code: provinceCode,
         system_capacity_kwp: capacity,
         forecast_days: forecastDays,
-      });
-      setForecast(result);
+      })
+      setForecast(result)
       // ผลใหม่จากปุ่มเท่านั้นที่ "มาถึง" ด้วยโมชัน — เปิดหน้า/สลับแท็บไม่ฉาก
-      setFreshId(result.forecast_id);
+      setFreshId(result.forecast_id)
     } catch (err) {
       // คงผลรอบเดิมไว้บนจอ — error แสดงด้านบนชัดเจนว่า "รอบใหม่พลาด"
       // ไม่ลบข้อมูลเดิมที่ผู้ใช้ยังอ้างอิงอยู่ (app-screens §11)
-      setForecastError(err.message);
+      setForecastError(err.message)
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
   }
 
-  const hasResult = forecast !== null;
-  const hourly = hasResult ? (forecast.hourly ?? []) : [];
-  const daily = hasResult ? (forecast.daily ?? []) : [];
+  const hasResult = forecast !== null
+  const hourly = hasResult ? (forecast.hourly ?? []) : []
+  const daily = hasResult ? (forecast.daily ?? []) : []
 
   // รอบพยากรณ์ล่าสุด (ข้อมูลจริงจาก GET /forecasts) — เติมหน้าว่างก่อนพยากรณ์ครั้งแรก
   // โหลดไม่ได้ก็ปล่อยเงียบ ๆ ไม่ให้บังงานหลักของหน้า
-  const [recentRuns, setRecentRuns] = useState(null);
+  const [recentRuns, setRecentRuns] = useState(null)
   useEffect(() => {
-    if (hasResult) return;
-    let cancelled = false;
+    if (hasResult) return
+    let cancelled = false
     getForecastHistory({ page: 1, page_size: 5 })
       .then((data) => {
-        if (!cancelled) setRecentRuns(data);
+        if (!cancelled) setRecentRuns(data)
       })
       .catch(() => {
-        if (!cancelled) setRecentRuns(null);
-      });
+        if (!cancelled) setRecentRuns(null)
+      })
     return () => {
-      cancelled = true;
-    };
-  }, [hasResult]);
+      cancelled = true
+    }
+  }, [hasResult])
 
   // "วันนี้" = วันแรกของผลรายวัน — peak คำนวณจากชั่วโมงของวันนั้นเท่านั้น
-  const firstDate = daily[0]?.date ?? null;
+  const firstDate = daily[0]?.date ?? null
   const todayHourly = firstDate
     ? hourly.filter((row) => dateOfIso(row.time) === firstDate)
-    : hourly;
+    : hourly
   const peakPoint = todayHourly.reduce(
     (best, row) => (best === null || row.power_kw > best.power_kw ? row : best),
-    null,
-  );
+    null
+  )
   const recommendation = hasResult
     ? (normalizeRecommendations(forecast.recommended_hours)[0] ?? null)
-    : null;
-  const tomorrowEnergy = daily[1] ?? null;
+    : null
+  const tomorrowEnergy = daily[1] ?? null
 
   // รอบนี้ "มาถึง" จากการกดพยากรณ์พอดี — กราฟวาดตัวเอง + peak นับขึ้นหนึ่งครั้ง
   const isFresh =
     hasResult &&
     forecast?.forecast_id != null &&
-    String(forecast.forecast_id) === String(freshId);
-  const displayedPeak = useCountUp(peakPoint ? peakPoint.power_kw : 0, isFresh);
+    String(forecast.forecast_id) === String(freshId)
+  const displayedPeak = useCountUp(peakPoint ? peakPoint.power_kw : 0, isFresh)
 
   // pill progress: กำลังผลิตสูงสุด ÷ กำลังติดตั้ง — ทั้งคู่มาจากผล API จริง (Project.md §19)
   const peakRatioPct =
@@ -195,13 +195,13 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
     Number.isFinite(forecast?.system_capacity_kwp) &&
     forecast.system_capacity_kwp > 0
       ? Math.round((peakPoint.power_kw / forecast.system_capacity_kwp) * 100)
-      : null;
+      : null
 
   // จังหวะการผลิตวันนี้ — จำนวนชั่วโมงที่ผลิตตั้งแต่ 50% ของ peak ของวันแรก
   const strongHours = peakPoint
     ? todayHourly.filter((row) => row.power_kw >= peakPoint.power_kw * 0.5)
         .length
-    : 0;
+    : 0
 
   return (
     <>
@@ -263,7 +263,7 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
             >
               {SUPPORTED_CAPACITY_KWP.map((kwp, index) => (
                 <option key={kwp} value={kwp}>
-                  {`โรงไฟฟ้าอ้างอิง ${String.fromCharCode(65 + index)} · ${kwp.toLocaleString("th-TH")} kWp`}
+                  {`โรงไฟฟ้าอ้างอิง ${String.fromCharCode(65 + index)} · ${kwp.toLocaleString('th-TH')} kWp`}
                 </option>
               ))}
             </select>
@@ -299,21 +299,21 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
           className="button-primary"
           disabled={loading || preview}
           title={
-            preview ? "โหมดตัวอย่าง — ยังเรียกพยากรณ์จริงไม่ได้" : undefined
+            preview ? 'โหมดตัวอย่าง — ยังเรียกพยากรณ์จริงไม่ได้' : undefined
           }
         >
           <span className="btn-label">
             {loading
-              ? "กำลังพยากรณ์…"
+              ? 'กำลังพยากรณ์…'
               : preview
-                ? "โหมดตัวอย่าง"
-                : "พยากรณ์การผลิตไฟฟ้า"}
+                ? 'โหมดตัวอย่าง'
+                : 'พยากรณ์การผลิตไฟฟ้า'}
           </span>
         </button>
       </form>
 
-      <p className="meta" style={{ margin: "0 0 14px" }}>
-        หมายเหตุ: {CAPACITY_DISCLAIMER}{" "}
+      <p className="meta" style={{ margin: '0 0 14px' }}>
+        หมายเหตุ: {CAPACITY_DISCLAIMER}{' '}
         ขนาดระบบรองรับเฉพาะสเกลโรงอ้างอิงที่มีข้อมูลวัดจริง ไม่ใช่ nameplate kWp
       </p>
 
@@ -384,23 +384,23 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                 <div>
                   <h2>รอบพยากรณ์ล่าสุด</h2>
                   <p className="card-sub">
-                    {recentRuns.total ?? recentRuns.items.length}{" "}
+                    {recentRuns.total ?? recentRuns.items.length}{' '}
                     รายการในประวัติ
                   </p>
                 </div>
               </div>
               {recentRuns.items.map((run) => (
                 <div className="recent-row" key={run.forecast_id}>
-                  <strong>{run.province ?? "-"}</strong>
+                  <strong>{run.province ?? '-'}</strong>
                   <span className="recent-meta">
                     {formatRunTime(run.forecast_created_at ?? run.created_at)}
                     {Number.isFinite(run.system_capacity_kwp)
-                      ? ` · ${run.system_capacity_kwp.toLocaleString("th-TH")} kWp`
-                      : ""}
+                      ? ` · ${run.system_capacity_kwp.toLocaleString('th-TH')} kWp`
+                      : ''}
                   </span>
                 </div>
               ))}
-              {typeof onOpenHistory === "function" && (
+              {typeof onOpenHistory === 'function' && (
                 <button
                   type="button"
                   className="button-secondary recent-more"
@@ -425,20 +425,20 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
             <div className="meta-cell">
               <small>พื้นที่พยากรณ์</small>
               <strong>
-                {selectedProvince?.province_name_th ?? forecast.province ?? "-"}
+                {selectedProvince?.province_name_th ?? forecast.province ?? '-'}
               </strong>
             </div>
             <div className="meta-cell">
               <small>กำลังติดตั้ง</small>
               <strong>
                 {Number.isFinite(forecast.system_capacity_kwp)
-                  ? `${forecast.system_capacity_kwp.toLocaleString("th-TH")} kWp`
-                  : "-"}
+                  ? `${forecast.system_capacity_kwp.toLocaleString('th-TH')} kWp`
+                  : '-'}
               </strong>
             </div>
             <div className="meta-cell">
               <small>โมเดล</small>
-              <strong>{forecast.model_version ?? "ไม่ระบุ"}</strong>
+              <strong>{forecast.model_version ?? 'ไม่ระบุ'}</strong>
             </div>
           </div>
 
@@ -449,9 +449,21 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                 <div className="card-header">
                   <div>
                     <h2>กำลังผลิตรายชั่วโมง</h2>
-                    <p className="card-sub">แนวโน้มกำลังผลิตที่คาดการณ์ · kW</p>
+                    <p className="card-sub">แนวโน้มกำลังผลิตที่คาดการณ์ (kW)</p>
                   </div>
                   <span className="badge">{forecastDays} วัน</span>
+                </div>
+                <div className="chart-stat">
+                  <p className="side-label">กำลังผลิตสูงสุดวันนี้</p>
+                  <div className="big-stat">
+                    <span className="sr-only">
+                      {peakPoint ? `${formatKw(peakPoint.power_kw)} kW` : '-'}
+                    </span>
+                    <span aria-hidden="true">
+                      {peakPoint ? formatKw(displayedPeak) : '-'}
+                      <span className="unit">kW</span>
+                    </span>
+                  </div>
                 </div>
                 <HourlyChart data={hourly} animate={isFresh} />
               </article>
@@ -460,7 +472,7 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                 <div className="card-header">
                   <div>
                     <h2>พลังงานรายวัน</h2>
-                    <p className="card-sub">ผลจากโมเดลพยากรณ์รายวัน · kWh</p>
+                    <p className="card-sub">ผลจากโมเดลพยากรณ์รายวัน (kWh)</p>
                   </div>
                   <span className="badge">โมเดลแยก</span>
                 </div>
@@ -470,7 +482,7 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                     <div className="energy-today-tomorrow">
                       <div className="energy-cell">
                         <strong>{formatKwh(daily[0]?.energy_kwh)} kWh</strong>
-                        <small>{daily[0]?.date ?? "วันนี้"}</small>
+                        <small>{daily[0]?.date ?? 'วันนี้'}</small>
                       </div>
                       {tomorrowEnergy && (
                         <div className="energy-cell">
@@ -499,18 +511,6 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                     <p className="card-sub">สรุปค่าสำคัญของวันนี้</p>
                   </div>
                 </div>
-
-                <p className="side-label">กำลังผลิตสูงสุดวันนี้</p>
-                <div className="big-stat">
-                  <span className="sr-only">
-                    {peakPoint ? `${formatKw(peakPoint.power_kw)} kW` : "-"}
-                  </span>
-                  <span aria-hidden="true">
-                    {peakPoint ? formatKw(displayedPeak) : "-"}
-                    <span className="unit">kW</span>
-                  </span>
-                </div>
-                <p className="side-note">กำลังผลิต ณ ชั่วโมงที่คาดว่าสูงสุด</p>
 
                 {peakRatioPct !== null && (
                   <div className="gauge-block">
@@ -541,12 +541,12 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
 
                 <div className="kv-row">
                   <span>เวลาสูงสุด</span>
-                  <strong>{peakPoint ? timeLabel(peakPoint.time) : "-"}</strong>
+                  <strong>{peakPoint ? timeLabel(peakPoint.time) : '-'}</strong>
                 </div>
                 <div className="kv-row">
                   <span>พลังงานวันนี้</span>
                   <strong>
-                    {daily[0] ? `${formatKwh(daily[0].energy_kwh)} kWh` : "-"}
+                    {daily[0] ? `${formatKwh(daily[0].energy_kwh)} kWh` : '-'}
                   </strong>
                 </div>
                 {tomorrowEnergy && (
@@ -570,8 +570,8 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                           className={`tick${
                             peakPoint &&
                             row.power_kw >= peakPoint.power_kw * 0.5
-                              ? " on"
-                              : ""
+                              ? ' on'
+                              : ''
                           }`}
                         />
                       ))}
@@ -586,12 +586,12 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                 {recommendation && (
                   <div className="recommend-box">
                     <strong>
-                      แนะนำใช้ไฟช่วง {recommendation.start}–{recommendation.end}{" "}
+                      แนะนำใช้ไฟช่วง {recommendation.start}–{recommendation.end}{' '}
                       น.
                     </strong>
                     <small>
                       {recommendation.reason ??
-                        "อิงกำลังผลิตรายชั่วโมงในช่วงเดียวกัน"}
+                        'อิงกำลังผลิตรายชั่วโมงในช่วงเดียวกัน'}
                     </small>
                   </div>
                 )}
@@ -625,5 +625,5 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
         </div>
       )}
     </>
-  );
+  )
 }

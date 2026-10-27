@@ -82,5 +82,5 @@ export default function SolarArt() {
         />
       </g>
     </svg>
-  );
+  )
 }
