@@ -1,0 +1,420 @@
+{
+  "nasa": {
+    "bangkok": {
+      "rows": 17544,
+      "complete_days": 731,
+      "missing_radiation_rows": 0,
+      "missing_temperature_rows": 0,
+      "start_lst": "2023-01-01 00:00:00",
+      "end_lst": "2024-12-31 23:00:00",
+      "time_standard": "LST; not Asia/Bangkok, no paired timestamp validation",
+      "radiation_hourly_mean_equivalent_wm2": {
+        "min": 0.0,
+        "max": 1009.9
+      },
+      "temperature_c": {
+        "min": 14.33,
+        "max": 44.43
+      },
+      "fraction_outside_kaggle_train_range": {
+        "radiation": 0.0010259917920656635,
+        "temperature": 0.07808937528499772
+      },
+      "monthly": {
+        "1": {
+          "radiation_kwh_m2_day": 5.1184798387096775,
+          "temperature_c": 26.353548387096776
+        },
+        "2": {
+          "radiation_kwh_m2_day": 5.541697719298246,
+          "temperature_c": 29.598238304093567
+        },
+        "3": {
+          "radiation_kwh_m2_day": 5.866499193548387,
+          "temperature_c": 31.154408602150536
+        },
+        "4": {
+          "radiation_kwh_m2_day": 6.107691,
+          "temperature_c": 33.36417361111111
+        },
+        "5": {
+          "radiation_kwh_m2_day": 5.638522096774193,
+          "temperature_c": 31.48200940860215
+        },
+        "6": {
+          "radiation_kwh_m2_day": 5.3805974999999995,
+          "temperature_c": 29.544368055555555
+        },
+        "7": {
+          "radiation_kwh_m2_day": 4.736592903225807,
+          "temperature_c": 28.313440860215056
+        },
+        "8": {
+          "radiation_kwh_m2_day": 5.534879516129032,
+          "temperature_c": 28.50695564516129
+        },
+        "9": {
+          "radiation_kwh_m2_day": 4.8599250000000005,
+          "temperature_c": 27.948048611111112
+        },
+        "10": {
+          "radiation_kwh_m2_day": 4.7099040322580645,
+          "temperature_c": 27.933716397849462
+        },
+        "11": {
+          "radiation_kwh_m2_day": 4.827805333333333,
+          "temperature_c": 26.481152777777776
+        },
+        "12": {
+          "radiation_kwh_m2_day": 4.927168064516129,
+          "temperature_c": 25.397049731182797
+        }
+      },
+      "sha256": "7840c838ecee7ce30dfa4edd06bc8111261e3cf1838a6614b623adb7d442adbc",
+      "nearest_dede_administrative_location": {
+        "province": "กรุงเทพมหานคร",
+        "latitude": 13.7573,
+        "longitude": 100.501,
+        "monthly_native": {
+          "January": 17.55,
+          "February": 19.24,
+          "March": 19.87,
+          "April": 20.88,
+          "May": 18.89,
+          "June": 18.26,
+          "July": 17.41,
+          "August": 17.13,
+          "September": 17.0,
+          "October": 16.63,
+          "November": 16.88,
+          "December": 16.75
+        }
+      }
+    },
+    "chiangmai": {
+      "rows": 17544,
+      "complete_days": 731,
+      "missing_radiation_rows": 0,
+      "missing_temperature_rows": 0,
+      "start_lst": "2023-01-01 00:00:00",
+      "end_lst": "2024-12-31 23:00:00",
+      "time_standard": "LST; not Asia/Bangkok, no paired timestamp validation",
+      "radiation_hourly_mean_equivalent_wm2": {
+        "min": 0.0,
+        "max": 1014.1
+      },
+      "temperature_c": {
+        "min": 8.9,
+        "max": 40.06
+      },
+      "fraction_outside_kaggle_train_range": {
+        "radiation": 0.00045599635202918376,
+        "temperature": 0.2613999088007296
+      },
+      "monthly": {
+        "1": {
+          "radiation_kwh_m2_day": 4.702564032258064,
+          "temperature_c": 18.700389784946235
+        },
+        "2": {
+          "radiation_kwh_m2_day": 5.532596140350877,
+          "temperature_c": 21.03828947368421
+        },
+        "3": {
+          "radiation_kwh_m2_day": 5.737951451612903,
+          "temperature_c": 24.46469758064516
+        },
+        "4": {
+          "radiation_kwh_m2_day": 6.175051166666666,
+          "temperature_c": 28.634756944444444
+        },
+        "5": {
+          "radiation_kwh_m2_day": 5.475351935483871,
+          "temperature_c": 27.299939516129033
+        },
+        "6": {
+          "radiation_kwh_m2_day": 4.507879,
+          "temperature_c": 25.637854166666667
+        },
+        "7": {
+          "radiation_kwh_m2_day": 4.316853709677419,
+          "temperature_c": 25.091565860215052
+        },
+        "8": {
+          "radiation_kwh_m2_day": 3.8852316129032256,
+          "temperature_c": 24.396512096774195
+        },
+        "9": {
+          "radiation_kwh_m2_day": 4.196633,
+          "temperature_c": 24.23240277777778
+        },
+        "10": {
+          "radiation_kwh_m2_day": 4.367291451612903,
+          "temperature_c": 23.283891129032256
+        },
+        "11": {
+          "radiation_kwh_m2_day": 4.329791833333333,
+          "temperature_c": 21.19992361111111
+        },
+        "12": {
+          "radiation_kwh_m2_day": 4.211891774193549,
+          "temperature_c": 20.01950940860215
+        }
+      },
+      "sha256": "ed45952bcc3926bb4c750cd048f9687b6f1402d82ee988252bde47891aad783f",
+      "nearest_dede_administrative_location": {
+        "province": "เชียงใหม่",
+        "latitude": 18.7847,
+        "longitude": 98.9837,
+        "monthly_native": {
+          "January": 15.93,
+          "February": 18.6,
+          "March": 19.85,
+          "April": 21.44,
+          "May": 19.33,
+          "June": 16.68,
+          "July": 15.4,
+          "August": 15.15,
+          "September": 16.48,
+          "October": 16.64,
+          "November": 15.82,
+          "December": 14.93
+        }
+      }
+    },
+    "nakhonratchasima": {
+      "rows": 17544,
+      "complete_days": 731,
+      "missing_radiation_rows": 0,
+      "missing_temperature_rows": 0,
+      "start_lst": "2023-01-01 00:00:00",
+      "end_lst": "2024-12-31 23:00:00",
+      "time_standard": "LST; not Asia/Bangkok, no paired timestamp validation",
+      "radiation_hourly_mean_equivalent_wm2": {
+        "min": 0.0,
+        "max": 1000.4
+      },
+      "temperature_c": {
+        "min": 10.84,
+        "max": 43.3
+      },
+      "fraction_outside_kaggle_train_range": {
+        "radiation": 0.0007409940720474236,
+        "temperature": 0.1124031007751938
+      },
+      "monthly": {
+        "1": {
+          "radiation_kwh_m2_day": 5.004978709677419,
+          "temperature_c": 22.934227150537634
+        },
+        "2": {
+          "radiation_kwh_m2_day": 5.456682280701754,
+          "temperature_c": 26.664108187134506
+        },
+        "3": {
+          "radiation_kwh_m2_day": 5.528988064516129,
+          "temperature_c": 28.84801075268817
+        },
+        "4": {
+          "radiation_kwh_m2_day": 5.9308925,
+          "temperature_c": 31.73979861111111
+        },
+        "5": {
+          "radiation_kwh_m2_day": 5.248505483870967,
+          "temperature_c": 30.03657258064516
+        },
+        "6": {
+          "radiation_kwh_m2_day": 5.337311,
+          "temperature_c": 28.151493055555555
+        },
+        "7": {
+          "radiation_kwh_m2_day": 4.698240322580646,
+          "temperature_c": 26.982130376344088
+        },
+        "8": {
+          "radiation_kwh_m2_day": 5.196133064516129,
+          "temperature_c": 27.169583333333332
+        },
+        "9": {
+          "radiation_kwh_m2_day": 4.447327166666667,
+          "temperature_c": 26.800118055555558
+        },
+        "10": {
+          "radiation_kwh_m2_day": 4.640867258064516,
+          "temperature_c": 26.107741935483872
+        },
+        "11": {
+          "radiation_kwh_m2_day": 4.860973833333333,
+          "temperature_c": 24.379395833333334
+        },
+        "12": {
+          "radiation_kwh_m2_day": 4.891894032258064,
+          "temperature_c": 23.219825268817203
+        }
+      },
+      "sha256": "93fe24b223804fb67a3aeb19c8628f8aa1f50ef6a99da0d9ede76166675354e7",
+      "nearest_dede_administrative_location": {
+        "province": "นครราชสีมา",
+        "latitude": 14.9752,
+        "longitude": 102.084,
+        "monthly_native": {
+          "January": 17.4,
+          "February": 19.15,
+          "March": 19.98,
+          "April": 20.97,
+          "May": 19.67,
+          "June": 18.66,
+          "July": 17.96,
+          "August": 17.3,
+          "September": 17.18,
+          "October": 17.49,
+          "November": 17.04,
+          "December": 16.63
+        }
+      }
+    },
+    "phuket": {
+      "rows": 17544,
+      "complete_days": 731,
+      "missing_radiation_rows": 0,
+      "missing_temperature_rows": 0,
+      "start_lst": "2023-01-01 00:00:00",
+      "end_lst": "2024-12-31 23:00:00",
+      "time_standard": "LST; not Asia/Bangkok, no paired timestamp validation",
+      "radiation_hourly_mean_equivalent_wm2": {
+        "min": 0.0,
+        "max": 1039.47
+      },
+      "temperature_c": {
+        "min": 24.73,
+        "max": 33.52
+      },
+      "fraction_outside_kaggle_train_range": {
+        "radiation": 0.005984952120383037,
+        "temperature": 0.0
+      },
+      "monthly": {
+        "1": {
+          "radiation_kwh_m2_day": 5.377737580645162,
+          "temperature_c": 27.30198252688172
+        },
+        "2": {
+          "radiation_kwh_m2_day": 6.440154736842105,
+          "temperature_c": 27.995533625730992
+        },
+        "3": {
+          "radiation_kwh_m2_day": 6.5328662903225805,
+          "temperature_c": 28.844704301075268
+        },
+        "4": {
+          "radiation_kwh_m2_day": 6.280075,
+          "temperature_c": 29.922729166666667
+        },
+        "5": {
+          "radiation_kwh_m2_day": 5.138659032258064,
+          "temperature_c": 29.734798387096777
+        },
+        "6": {
+          "radiation_kwh_m2_day": 5.167152833333334,
+          "temperature_c": 29.052305555555556
+        },
+        "7": {
+          "radiation_kwh_m2_day": 4.636747903225806,
+          "temperature_c": 28.54560483870968
+        },
+        "8": {
+          "radiation_kwh_m2_day": 5.179170483870967,
+          "temperature_c": 28.257459677419355
+        },
+        "9": {
+          "radiation_kwh_m2_day": 4.436197166666667,
+          "temperature_c": 27.90407638888889
+        },
+        "10": {
+          "radiation_kwh_m2_day": 5.069388709677419,
+          "temperature_c": 27.808729838709677
+        },
+        "11": {
+          "radiation_kwh_m2_day": 4.481373333333334,
+          "temperature_c": 27.90161111111111
+        },
+        "12": {
+          "radiation_kwh_m2_day": 4.965582258064517,
+          "temperature_c": 27.74125672043011
+        }
+      },
+      "sha256": "dbceee441b9d8e3f4d139d01c60121e00b2931d164d836c020675214ce9f1cf1",
+      "nearest_dede_administrative_location": {
+        "province": "ภูเก็ต",
+        "latitude": 7.8886,
+        "longitude": 98.3923,
+        "monthly_native": {
+          "January": 19.79,
+          "February": 21.78,
+          "March": 21.96,
+          "April": 21.01,
+          "May": 19.31,
+          "June": 18.55,
+          "July": 18.14,
+          "August": 18.39,
+          "September": 17.84,
+          "October": 18.02,
+          "November": 18.04,
+          "December": 17.86
+        }
+      }
+    }
+  },
+  "dede": {
+    "rows": 7416,
+    "provinces": 77,
+    "unit_verified": false,
+    "source_year_be": 2560,
+    "monthly_mean_native": {
+      "January": 16.93047464940669,
+      "February": 19.042456850053938,
+      "March": 19.930250809061487,
+      "April": 20.893360302049622,
+      "May": 19.230304746494067,
+      "June": 18.051789374325782,
+      "July": 17.168937432578208,
+      "August": 16.771637001078748,
+      "September": 16.914525350593312,
+      "October": 17.284974379719525,
+      "November": 16.56446736785329,
+      "December": 15.967659115426105
+    },
+    "monthly_normalized_shape": {
+      "January": 0.9460531016913615,
+      "February": 1.0640679449260901,
+      "March": 1.1136767270762926,
+      "April": 1.167494044191011,
+      "May": 1.0745646432616922,
+      "June": 1.00871072325539,
+      "July": 0.9593780946599003,
+      "August": 0.9371774586289103,
+      "September": 0.9451618754307483,
+      "October": 0.9658620897059392,
+      "November": 0.9256010865455633,
+      "December": 0.8922522106271008
+    },
+    "invalid_month_cells": 0,
+    "provenance_caveat": "Local CSV has administrative locations, no sensor IDs or units; catalog title says 38 stations. Do not claim equivalence.",
+    "sha256": "604897d8edcca9f811f5ba6a646010ea8b1a5aaa54a222ac786e6b4842356c06"
+  },
+  "kaggle_training_range": {
+    "radiation_wm2": [
+      0.0,
+      969.0397647261904
+    ],
+    "temperature_c": [
+      20.9725779,
+      37.34435919174504
+    ]
+  },
+  "sources": {
+    "nasa": "https://power.larc.nasa.gov/docs/services/api/temporal/hourly/",
+    "dede": "https://pei.dede.go.th/dataset/sed01/resource/41ab6cb8-beb9-4262-ad50-ff643b418997"
+  },
+  "scope": "Weather domain study only; no paired site/year records or Thai AC_POWER ground truth"
+}
