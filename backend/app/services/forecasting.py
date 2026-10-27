@@ -108,8 +108,9 @@ class ForecastingService:
                 "(no formula/mock fallback allowed, Project.md §19)."
             )
         validate_feature_schema(features, self.hourly.feature_names)
-        # TODO: preprocess ด้วย pipeline ที่เก็บมาพร้อม artifact ก่อน predict
-        #       ให้ตรงกับ preprocessing version ตอน train (§19 rule 2)
+        # ✅ ไม่ต้อง preprocess แยก — artifact ที่ทีม ml ส่งมาพร้อม predict() ที่
+        #    รวม preprocessing ไว้แล้ว (hourly = XGBRegressor, daily = sklearn
+        #    Pipeline) — feature DataFrame ที่สร้างฝั่ง weather.py ใช้ได้ตรง ๆ
         return self.hourly.model.predict(features)
 
     def predict_daily(self, features: pd.DataFrame) -> np.ndarray:
@@ -124,7 +125,3 @@ class ForecastingService:
             )
         validate_feature_schema(features, self.daily.feature_names)
         return self.daily.model.predict(features)
-
-    # TODO(C2): แปลง weather payload จาก Open-Meteo เป็น feature DataFrame
-    #           ตาม feature schema แล้วเรียก predict_hourly / predict_daily
-    #           พร้อมบันทึก model_version + weather_source + feature snapshot

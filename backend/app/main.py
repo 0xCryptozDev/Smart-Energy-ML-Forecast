@@ -14,8 +14,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import api_router
 from app.db.models import Base
-from app.db.session import get_engine
+from app.db.session import get_engine, get_session_factory
 from app.services.forecasting import ForecastingService
+from app.services.metrics_seeding import seed_model_metrics
 
 logger = logging.getLogger("backend")
 logging.basicConfig(level=logging.INFO)
@@ -45,6 +46,10 @@ async def lifespan(app: FastAPI):
     try:
         Base.metadata.create_all(get_engine())
         logger.info("Database schema verified/created")
+        # เติมผลประเมินโมเดลจาก evaluation reports (idempotent — มีข้อมูลแล้วไม่แตะ)
+        seeded = seed_model_metrics(get_session_factory(), service.artifacts_dir)
+        if seeded:
+            logger.info("Model metrics seeded from evaluation reports: %d row(s)", seeded)
     except Exception as exc:  # noqa: BLE001 - DB ล่มตอน startup ต้องไม่ crash
         logger.error("Database initialization failed at startup: %s", exc)
     yield

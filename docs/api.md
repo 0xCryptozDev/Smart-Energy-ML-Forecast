@@ -72,8 +72,9 @@ Response `200` (Pydantic: `ForecastResponse`):
 - `hourly[].energy_kwh` — ใส่ค่าเดียวกับ `power_kw` ของแถวเดียวกัน (identity mapping
   ของ output เดียวกัน ไม่มีการคำนวณเพิ่ม) — **semantics สุดท้ายรอทีม A/B ยืนยัน**
 - `hourly[].time` / `daily[].date` — Asia/Bangkok (`+07:00`) แปลงจาก UTC ของ Open-Meteo
-- `model_version` — เวอร์ชันของ artifact; ปัจจุบัน artifact รายชั่วโมงจริงคือ
-  `"xgboost-v1"` (ทีม A) · ถ้า hourly/daily ต่างเวอร์ชันกัน แสดงเป็น `"<hourly>|<daily>"`
+- `model_version` — เวอร์ชันของ artifact; ✅ จริงแล้วทั้งสองฝั่ง: hourly =
+  `"xgboost-v1"` (ทีม A), daily = `"daily-xgboost-v1"` (ทีม B) — ต่างเวอร์ชันกัน
+  จึงแสดงเป็น `"xgboost-v1|daily-xgboost-v1"` · ถ้าเท่ากันจะแสดงค่าเดียว
 - `recommended_hours` — จัดอันดับจากผลรายชั่วโมง **ชุดเดียวกัน** กับที่อยู่ใน response ·
   1 ช่วงไม่ข้ามวันที่ (แบ่งที่เที่ยงคืน) · `end` เป็น exclusive end และอาจเป็น
   `"24:00"` (ISO 8601 = สิ้นวัน) เมื่อช่วงจบที่ชั่วโมง 23:00 — **frontend ควรแสดง
@@ -94,10 +95,20 @@ Response `200` (Pydantic: `ForecastResponse`):
 - **หมายเหตุฝั่ง UI (ทีม D)**: แนะนำให้ Dashboard แสดงตัวเลือกเป็น
   **"โรงไฟฟ้าอ้างอิง A (23,616 kW) / B (27,326 kW)"** แทนช่องกรอก kWp อิสระ
   (ผู้ใช้กรอกค่าอื่นจะโดน 422 ทันที)
-- **ข้อจำกัดของ M3**: จนกว่าทีม B จะส่ง `daily_model.joblib` — server จะโหลด
-  artifact ไม่ครบตอน startup และ `POST /forecasts` ตอบ **503** ตาม §19 rule 2
-  (**พฤติกรรมถูกต้อง ไม่มี fallback**) — ระบบพร้อมใช้เต็มรูปแบบเมื่อมีไฟล์ daily ครบ
-  ทั้ง hourly + daily ใน `MODEL_ARTIFACTS_DIR`
+- **ข้อจำกัดของ M3**: artifact รายวัน (`daily_model.joblib`, ทีม B) มาแล้ว —
+  ✅ daily ยืนยันแล้ว: model_version `"daily-xgboost-v1"` · feature 8 ตัว
+  (`radiation_mean_wm2`, `radiation_max_wm2`, `temperature_mean_c`,
+  `temperature_min_c`, `temperature_max_c`, `day_sin`, `day_cos`, `plant_id`)
+  · artifact เป็น sklearn **Pipeline ที่รวม preprocessing ไว้แล้ว** backend เรียก
+  `predict()` ตรง ๆ ไม่มี transform แยก · ⚠️ `plant_id` ยังเป็น**คำถามเปิดรอ
+  PM/ทีม B ตัดสิน** (โมเดลใช้เลือก behavior ต่อโรง แต่ไทยไม่มี plant ของผู้ใช้) —
+  ชั่วคราว backend ใช้ `metadata.reference_plant_ids` ตัวแรก [4135001] เป็นค่าคงที่
+  (จุดแก้เดียวใน weather.py ห้าม hardcode ที่อื่น) · หมายเหตุ: ถ้า artifact หาย/
+  ไม่ครบ startup จะโหลดไม่สำเร็จและ `POST /forecasts` ตอบ 503 ตาม §19 rule 2
+  (**พฤติกรรมถูกต้อง ไม่มี fallback**)
+- **เวอร์ชันไลบรารี**: artifact รายวัน train ด้วย scikit-learn 1.8.0 / Python 3.13
+  ส่วน backend venv เป็น 1.9.1 / 3.12 — ตอนโหลดจะเห็น `InconsistentVersionWarning`
+  (ทีมรับทราบแล้ว รอจัด env เดียวกันภายหลัง; ต้อง re-train ถ้าพฤติกรรมเปลี่ยน)
 - **Domain shift**: feature ตอน train มาจาก sensor ของโรงไฟฟ้า ส่วน inference ใช้
   Open-Meteo — นิยาม/หน่วยอาจไม่เท่ากันจริง (เช่น IRRADIATION ของ Kaggle เทียบ
   shortwave_radiation W/m²) ตามข้อจำกัดใน `docs/evaluation.md`
@@ -140,6 +151,13 @@ Response `200`: โครงเดียวกับ `POST /forecasts` (สร�
 ## GET /api/v1/models/metrics
 
 Response `200` (คืนลิสต์ว่างได้ถ้ายังไม่มีข้อมูล):
+
+ข้อมูลมาจาก **seeding ตอน startup**: backend parse
+`ml/artifacts/evaluation_report.json` (hourly, ทีม A) และ
+`ml/artifacts/daily_evaluation_report.json` (daily, ทีม B) แล้วเติมตาราง
+`model_metrics` — idempotent (มีข้อมูลแล้วไม่ insert ซ้ำ) · ไฟล์หาย/parse ไม่ได้
+→ log warning แล้วผ่าน endpoint ยังตอบได้ปกติ · ค่า mae/rmse/r2 เป็นข้อมูลจาก
+ทีม ml ไม่ใช่ค่าที่ backend คำนวณเอง
 
 ```json
 {
@@ -215,22 +233,29 @@ Error ทุกกรณีเป็น JSON รูปแบบเดียว: 
   เส้นทางรายชั่วโมงแล้ว — backend ผูก builder กับ `feature_names` ของ artifact
   เป็น single source of truth
 
-### ⚠️ รายวัน — ยังรอทีม B (ยังไม่มี artifact จริง)
+### ✅ รายวัน — ยืนยันแล้วจาก artifact จริง (ทีม B, model_version "daily-xgboost-v1")
 
-- นิยาม daily features: `daily_irradiation` = ผลรวม irradiation ต่อวัน, feature อื่น =
-  ค่าเฉลี่ย (แก้ได้ที่ `DAILY_SUM_KEYWORDS` / `DAILY_AGG_OVERRIDE` ใน
-  `backend/app/services/weather.py`) — ยังเป็นข้อสมมติ รอยืนยัน label รายวันจาก B1
+- `radiation_mean_wm2` / `radiation_max_wm2` = ค่าเฉลี่ย / สูงสุดของ
+  `shortwave_radiation` ในวันนั้น (แบ่งวันตามเวลาท้องถิ่น +07:00)
+- `temperature_mean_c` / `temperature_min_c` / `temperature_max_c` = เฉลี่ย / ต่ำสุด /
+  สูงสุดของ `temperature_2m` ในวันนั้น
+- `day_sin` / `day_cos` = sin/cos(2π·day_of_year/365) จากเวลาท้องถิ่น (สูตรเดียวกับ hourly)
+- `plant_id` — ⚠️ **คำถามเปิดรอ PM/ทีม B** (ดูหัวข้อข้อจำกัด) — ชั่วคราวใช้ตัวแรก
+  ของ `metadata.reference_plant_ids` เป็นค่าคงที่
+- ชื่อสมมติเดิมฝั่ง daily (`daily_irradiation` ฯลฯ) ถูกลบออกแล้ว — artifact เป็น
+  sklearn **Pipeline ที่รวม preprocessing** backend เรียก `predict()` ตรง ๆ
 
-### ✅ metadata อื่น ๆ ของ artifact — ยืนยันแล้ว (origin/kanakarn fd6fb99)
+### ✅ metadata อื่น ๆ ของ artifact — ยืนยันแล้ว (origin/kanakarn fd6fb99, origin/rattanapon 5fdf5a4)
 
 - `supported_capacity_kwp: [23616, 27326]` — backend บังคับด้วย 422 ทันที
   (metadata-driven, ไม่ hardcode list ในโค้ด)
 - `disclaimer` (ข้อความไทยระบุว่าฝึกจากข้อมูลอินเดีย) — ส่งออกทาง response ทุกครั้ง
 - `capacity_limitation`, `capacity_basis` — อ้างอิงในหัวข้อข้อจำกัดด้านบน
+- `reference_plant_ids: [4135001, 4136001]` — ใช้ตัวแรกเป็น `plant_id` ชั่วคราว
 
 ### ⚠️ ยังรออยู่
 
-- artifact รายวัน (`daily_model.joblib`) จากทีม B — ดูหมายเหตุ M3 ในหัวข้อข้อจำกัด
+- semantics ของ `plant_id` ตอนพยากรณ์ในไทย — รอ PM/ทีม B ตัดสิน
 - semantics ของ `hourly[].energy_kwh` — รอ PM/ทีม A/B ตัดสิน (ตอนนี้ = identity mapping
   ของ `power_kw`)
 

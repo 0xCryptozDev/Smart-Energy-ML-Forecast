@@ -28,8 +28,9 @@ PAYLOAD_HOURS = 24
 EXPECTED_HOURLY = [0.5 + 0.1 * i for i in range(PAYLOAD_HOURS)]
 EXPECTED_DAILY = [10.0, 20.0]
 
-# ✅ feature schema รายชั่วโมงจริงจาก artifact ของทีม A (model_version "xgboost-v1")
-# — stub ใช้ชุดเดียวกันเพื่อจับ drift ระหว่าง backend ↔ artifact ในอนาคต
+# ✅ feature schema จริงจาก artifact — รายชั่วโมงทีม A ("xgboost-v1") และ
+# รายวันทีม B ("daily-xgboost-v1") — stub ใช้ชุดเดียวกันเพื่อจับ drift
+# ระหว่าง backend ↔ artifact ในอนาคต
 HOURLY_FEATURE_NAMES = [
     "shortwave_radiation_wm2",
     "temperature_2m_c",
@@ -38,8 +39,18 @@ HOURLY_FEATURE_NAMES = [
     "day_sin",
     "day_cos",
 ]
-# ⚠️ ฝั่งรายวันยังไม่มี artifact จริง (รอทีม B) — ใช้ชื่อสมมติเดิมใน stub
-DAILY_FEATURE_NAMES = ["daily_irradiation", "day_of_year"]
+DAILY_FEATURE_NAMES = [
+    "radiation_mean_wm2",
+    "radiation_max_wm2",
+    "temperature_mean_c",
+    "temperature_min_c",
+    "temperature_max_c",
+    "day_sin",
+    "day_cos",
+    "plant_id",
+]
+# ค่าจริงจาก metadata ของ artifact (origin/rattanapon 5fdf5a4)
+REFERENCE_PLANT_IDS = [4135001, 4136001]
 
 
 class SpyModel:
@@ -93,7 +104,7 @@ def make_stub_service(artifacts_dir: Path) -> ForecastingService:
             "model_name": "xgboost",
             "model_version": "xgb-v1",
             "feature_names": DAILY_FEATURE_NAMES,
-            "metadata": {},
+            "metadata": {"reference_plant_ids": list(REFERENCE_PLANT_IDS)},
         },
         artifacts_dir / "daily_model.joblib",
     )

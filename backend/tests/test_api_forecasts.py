@@ -10,6 +10,7 @@
 import datetime as dt
 import json
 
+import numpy as np
 import pytest
 from sqlalchemy import exc as sqlalchemy_exc, text
 
@@ -114,11 +115,21 @@ def test_post_forecast_records_weather_snapshot(client, session_factory) -> None
     assert "shortwave_radiation" in snapshot
 
     daily_snapshot = _loads(daily_rows[0][0])
-    # snapshot daily = feature รายวันที่ใช้ predict จริง → kWh ตรวจย้อนกลับได้
-    assert set(daily_snapshot) == {"daily_irradiation", "day_of_year"}
-    assert daily_snapshot["day_of_year"] == pytest.approx(298.0)  # 25 ต.ค. 2026
-    assert daily_snapshot["daily_irradiation"] == pytest.approx(
-        sum(make_weather_payload()["hourly"]["shortwave_radiation"][:17])
+    # snapshot daily = feature รายวัน 8 ตัวจริงจาก artifact ทีม B → kWh ตรวจย้อนกลับได้
+    assert set(daily_snapshot) == {
+        "radiation_mean_wm2",
+        "radiation_max_wm2",
+        "temperature_mean_c",
+        "temperature_min_c",
+        "temperature_max_c",
+        "day_sin",
+        "day_cos",
+        "plant_id",
+    }
+    # plant_id มาจาก metadata.reference_plant_ids ตัวแรกของ artifact (4135001)
+    assert daily_snapshot["plant_id"] == pytest.approx(4135001.0)
+    assert daily_snapshot["radiation_mean_wm2"] == pytest.approx(
+        float(np.mean(make_weather_payload()["hourly"]["shortwave_radiation"][:17]))
     )
 
 

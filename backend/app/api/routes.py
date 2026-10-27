@@ -239,11 +239,16 @@ async def create_forecast(
     #    (ไม่รวม system_capacity_kwp — §19 rule 8: ใช้ capacity เป็น feature ต้องมี
     #    หลักฐานข้อมูลฝึกรองรับก่อน จึงเก็บไว้เฉพาะ metadata/config)
     #    parse payload "ครั้งเดียว" — เวลา/วันที่ที่ได้รับประกันว่า align กับแถว feature
+    #    ⚠️ plant_id — ยังเป็นคำถามเปิดรอ PM/ทีม B: ชั่วคราวใช้ reference_plant_ids
+    #    ตัวแรกจาก metadata ของ artifact รายวัน (จุดแก้เดียว อยู่ใน weather.py)
+    reference_plant_ids = service.daily.metadata.get("reference_plant_ids") or []
+    plant_id = float(reference_plant_ids[0]) if reference_plant_ids else None
     try:
         features = weather_service.build_feature_data(
             payload,
             service.hourly.feature_names,
             service.daily.feature_names,
+            plant_id=plant_id,
         )
     except WeatherServiceError as exc:
         raise HTTPException(

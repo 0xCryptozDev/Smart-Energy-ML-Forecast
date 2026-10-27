@@ -53,59 +53,51 @@ class FeatureBuildError(RuntimeError):
 
 
 # ---------------------------------------------------------------------------
-# Feature mapping — ✅ ฝั่ง "รายชั่วโมง" ยืนยันแล้วจาก artifact จริงของทีม A
+# Feature mapping — ✅ ยืนยันแล้วจาก artifact จริงทั้งสองฝั่ง
 # ---------------------------------------------------------------------------
-# ✅ ยืนยันแล้ว (artifact รายชั่วโมง, model_version "xgboost-v1", ทีม A/kanakarn):
-#    feature_names จริง = ["shortwave_radiation_wm2", "temperature_2m_c",
-#    "hour_sin", "hour_cos", "day_sin", "day_cos"]
+# ✅ รายชั่วโมง (artifact ทีม A, model_version "xgboost-v1"): feature_names จริง =
+#    ["shortwave_radiation_wm2", "temperature_2m_c", "hour_sin", "hour_cos",
+#    "day_sin", "day_cos"]
 #    - shortwave_radiation_wm2 = ค่า Open-Meteo shortwave_radiation ตรง ๆ
 #      (หน่วย W/m² ตรงกันอยู่แล้ว — ทีม A จัดการหน่วยฝั่ง train เรียบร้อย
 #      **ห้ามแปลงหน่วยซ้ำ**)
 #    - temperature_2m_c = temperature_2m ตรง ๆ (°C)
-#    - hour_sin/cos, day_sin/cos = sin/cos(2π·hour/24), sin/cos(2π·day_of_year/365)
-#      **คำนวณจากเวลาท้องถิ่น Asia/Bangkok (+07:00) ไม่ใช่ UTC** (ตาม metadata
-#      ของ artifact: inference ต้องใช้ feature เวลาท้องถิ่นของจุดพยากรณ์)
 CONFIRMED_FEATURE_ALIASES: dict[str, str] = {
     "shortwave_radiation_wm2": "shortwave_radiation",
     "temperature_2m_c": "temperature_2m",
 }
 
-# ⚠️ ยังเป็น "ข้อสมมติ" เฉพาะฝั่งรายวัน (schema จริงรอทีม B) — ฝั่งรายชั่วโมง
-#    ไม่อ้างถึงชื่อเหล่านี้แล้ว เมื่อทีม B ยืนยัน schema ให้ย้ายขึ้น CONFIRMED
-#    หรือลบทิ้งตามที่ artifact ระบุ
-ASSUMED_FEATURE_ALIASES: dict[str, str] = {
-    "irradiation": "shortwave_radiation",
-    "ambient_temperature": "temperature_2m",
-    "relative_humidity_2m": "relative_humidity_2m",
-    "wind_speed_10m": "wind_speed_10m",
+# ✅ รายวัน (artifact ทีม B, model_version "daily-xgboost-v1"): feature_names จริง =
+#    ["radiation_mean_wm2", "radiation_max_wm2", "temperature_mean_c",
+#    "temperature_min_c", "temperature_max_c", "day_sin", "day_cos", "plant_id"]
+#    5 ตัวแรก = aggregate ของค่า Open-Meteo hourly **ตามวันแบ่งเวลาท้องถิ่น (+07:00)**
+CONFIRMED_DAILY_AGGREGATIONS: dict[str, tuple[str, str]] = {
+    "radiation_mean_wm2": ("shortwave_radiation", "mean"),
+    "radiation_max_wm2": ("shortwave_radiation", "max"),
+    "temperature_mean_c": ("temperature_2m", "mean"),
+    "temperature_min_c": ("temperature_2m", "min"),
+    "temperature_max_c": ("temperature_2m", "max"),
 }
 
-# ตัวแปร confirmed ชนะเสมอกรณีชื่อทับกัน
-OPEN_METEO_FEATURE_MAP: dict[str, str] = {**ASSUMED_FEATURE_ALIASES, **CONFIRMED_FEATURE_ALIASES}
+# แมป feature รายชั่วโมง → ตัวแปร Open-Meteo (ใช้โดย _resolve_hourly_feature)
+OPEN_METEO_FEATURE_MAP: dict[str, str] = dict(CONFIRMED_FEATURE_ALIASES)
 
 # Time/cyclical features — **คำนวณจากเวลาท้องถิ่น Asia/Bangkok เสมอ**
 # (build_feature_data ส่ง bangkok_time เข้ามา ไม่ใช่คอลัมน์ UTC ของ payload)
+# ✅ ยืนยันแล้วจาก artifact ทั้งสองฝั่ง: sin/cos(2π·hour/24), sin/cos(2π·day_of_year/365)
 TIME_FEATURE_BUILDERS: dict[str, Callable[[pd.Series], pd.Series]] = {
-    # ✅ ยืนยันแล้วจาก artifact รายชั่วโมง (สูตรตาม metadata ของทีม A)
     "hour_sin": lambda ts: np.sin(2 * np.pi * ts.dt.hour / 24),
     "hour_cos": lambda ts: np.cos(2 * np.pi * ts.dt.hour / 24),
     "day_sin": lambda ts: np.sin(2 * np.pi * ts.dt.day_of_year / 365),
     "day_cos": lambda ts: np.cos(2 * np.pi * ts.dt.day_of_year / 365),
-    # ⚠️ ชื่อ time feature เรียบ ๆ ยังเป็นข้อสมมติของฝั่งรายวัน (รอทีม B)
-    "day_of_year": lambda ts: ts.dt.day_of_year,
-    "month": lambda ts: ts.dt.month,
-    "day": lambda ts: ts.dt.day,
-    "day_of_week": lambda ts: ts.dt.dayofweek,
-    "year": lambda ts: ts.dt.year,
 }
 
-# กติกา aggregation ฝั่ง daily: feature ที่มีคีย์เหล่านี้ = ผลรวมต่อวัน
-# (daily_irradiation = ผลรวม irradiation ของวัน) ที่เหลือ = ค่าเฉลี่ยต่อวัน
-# ⚠️ กติกานี้ก็ยังเป็นข้อสมมติ รอยืนยันนิยาม label รายวันจากทีม A/B (B1)
-DAILY_SUM_KEYWORDS = ("irradiation", "radiation", "precipitation", "rain", "snow")
-
-# override ราย feature ได้ที่นี่ เช่น {"daily_wind_speed_10m_max": "max"}
-DAILY_AGG_OVERRIDE: dict[str, str] = {}
+# ⚠️ plant_id — **ยังเป็นคำถามเปิดรอ PM/ทีม B ตัดสิน** (โมเดลรายวันใช้เลือก
+# behavior ต่อโรง แต่การพยากรณ์ในไทยไม่มี "โรง" ของผู้ใช้)
+# ชั่วคราว: routes อ่าน metadata.reference_plant_ids ของ artifact รายวันแล้วส่ง
+# ตัวแรกเข้ามาเป็น plant_id (constant แหล่งเดียวของระบบ — แก้ที่นี่เมื่อ PM/B ตัดสิน)
+# ห้าม hardcode เลข plant ใน logic อื่น
+PLANT_ID_FEATURE_NAME = "plant_id"
 
 # offset ของ Asia/Bangkok (ไม่มี DST จึงคงที่)
 BANGKOK_UTC_OFFSET_HOURS = 7
@@ -284,9 +276,12 @@ def build_feature_frames(
     payload: dict[str, Any],
     hourly_feature_names: tuple[str, ...] | list[str],
     daily_feature_names: tuple[str, ...] | list[str],
+    plant_id: float | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(สัญญาเดิม) คืน (DataFrame_hourly, DataFrame_daily) — delegate ไป build_feature_data"""
-    data = build_feature_data(payload, hourly_feature_names, daily_feature_names)
+    data = build_feature_data(
+        payload, hourly_feature_names, daily_feature_names, plant_id=plant_id
+    )
     return data.hourly, data.daily
 
 
@@ -294,15 +289,16 @@ def build_feature_data(
     payload: dict[str, Any],
     hourly_feature_names: tuple[str, ...] | list[str],
     daily_feature_names: tuple[str, ...] | list[str],
+    plant_id: float | None = None,
 ) -> WeatherFeatureData:
     """แปลง payload Open-Meteo เป็น features ครบ hourly/daily + เวลา/วันที่ที่ align กัน
 
     - hourly: 1 แถวต่อชั่วโมง คอลัมน์ตาม `hourly_feature_names` — แมปจาก
       OPEN_METEO_FEATURE_MAP หรือคำนวณ time/cyclical feature จาก **เวลาท้องถิ่น
       Asia/Bangkok** (ตาม metadata ของ artifact รายชั่วโมง ไม่ใช่ UTC ของ payload)
-    - daily: 1 แถวต่อวันตาม Asia/Bangkok (group จากชั่วโมง) — feature ที่ขึ้นต้น
-      ด้วย "daily_" จะรวมจากค่ารายชั่วโมง (ผลรวม/ค่าเฉลี่ยตามกติกา) ส่วน time
-      feature (เช่น day_of_year) ใช้ค่าจากวันนั้น
+    - daily: 1 แถวต่อวันตาม Asia/Bangkok (group จากชั่วโมง) — aggregate ตาม
+      CONFIRMED_DAILY_AGGREGATIONS + day_sin/cos จากเวลาท้องถิ่น + `plant_id`
+      (ค่าคงที่จาก metadata ของ artifact — ดู PLANT_ID_FEATURE_NAME)
     - ลำดับวันที่ของ `daily_dates` กับ index ของ `daily` มาจากแหล่งเดียวกัน
       (sorted) — caller จึง map ผล predict รายวันกลับไปยังวันที่ได้เสมอ แม้
       payload ไม่ได้เรียงเวลา
@@ -327,7 +323,7 @@ def build_feature_data(
     daily_frame = pd.DataFrame(index=sorted_days)
     for name in daily_feature_names:
         daily_frame[name] = _aggregate_daily_feature(
-            name, frame, bangkok_time, day_keys, sorted_days
+            name, frame, bangkok_time, day_keys, sorted_days, plant_id
         )
 
     if hourly_frame.empty or daily_frame.empty:
@@ -346,35 +342,45 @@ def _aggregate_daily_feature(
     bangkok_time: pd.Series,
     day_keys: list,
     sorted_days: list,
+    plant_id: float | None,
 ) -> pd.Series:
-    """รวมค่ารายชั่วโมงเป็นค่ารายวัน 1 คอลัมน์ (1 แถวต่อวัน) ตามชื่อ feature
+    """หาค่า feature รายวัน 1 คอลัมน์ (1 แถวต่อวัน) ตาม schema จริงของ artifact ทีม B
 
-    - time feature (hour ยกเว้น) ใช้ค่าจากวันนั้นโดยตรง
-    - "daily_<base>" → รวม feature ชื่อ <base>: ผลรวมถ้าตรง DAILY_SUM_KEYWORDS
-      มิฉะนั้นค่าเฉลี่ย (แก้ราย feature ได้ที่ DAILY_AGG_OVERRIDE)
-    - ชื่อตัวแปร Open-Meteo ตรง ๆ → ใช้ค่าเฉลี่ยของวัน
+    - day_sin/cos — คงที่ภายในวันเดียว (คำนวณจากเวลาท้องถิ่น) → ใช้ค่าของวันนั้น
+    - CONFIRMED_DAILY_AGGREGATIONS — mean/max ของค่า hourly ในวันนั้น
+    - plant_id — ค่าคงที่จาก metadata (ถ้าไม่มี → raise ชัดเจน ไม่เดาค่า)
     """
-    if name in DAILY_AGG_OVERRIDE:
-        agg = DAILY_AGG_OVERRIDE[name]
-    elif name in TIME_FEATURE_BUILDERS:
-        # time feature รายวัน เช่น day_of_year — ใช้ค่าของวันนั้น (แถวแรกของกลุ่ม)
+    if name in TIME_FEATURE_BUILDERS:
         values = TIME_FEATURE_BUILDERS[name](bangkok_time).astype(float)
         return values.groupby(day_keys).first().reindex(sorted_days)
-    elif name.startswith("daily_"):
-        base = name[len("daily_"):]
-        agg = "sum" if any(keyword in base for keyword in DAILY_SUM_KEYWORDS) else "mean"
-    else:
-        # ชื่อตรงกับตัวแปร Open-Meteo → ค่าเฉลี่ยรายวัน
-        base, agg = name, "mean"
-
-    source = _resolve_hourly_feature(base, frame, bangkok_time)
-    grouped = source.groupby(day_keys)
-    if agg == "sum":
-        result = grouped.sum()
-    elif agg == "max":
-        result = grouped.max()
-    elif agg == "min":
-        result = grouped.min()
-    else:
-        result = grouped.mean()
-    return result.reindex(sorted_days)
+    if name in CONFIRMED_DAILY_AGGREGATIONS:
+        base, agg = CONFIRMED_DAILY_AGGREGATIONS[name]
+        if base not in frame.columns:
+            raise WeatherServiceError(
+                f"weather data incomplete: hourly variable '{base}' "
+                f"(daily feature '{name}') missing from payload"
+            )
+        source = frame[base]
+        grouped = source.groupby(day_keys)
+        if agg == "max":
+            result = grouped.max()
+        elif agg == "min":
+            result = grouped.min()
+        else:
+            result = grouped.mean()
+        return result.reindex(sorted_days)
+    if name == PLANT_ID_FEATURE_NAME:
+        if plant_id is None:
+            raise FeatureBuildError(
+                f"Daily feature '{PLANT_ID_FEATURE_NAME}' requires a reference plant id. "
+                "The model artifact metadata key 'reference_plant_ids' must provide it — "
+                "awaiting the PM/team-B decision on Thai deployment (no value may be "
+                "invented here, Project.md §19)."
+            )
+        return pd.Series(float(plant_id), index=sorted_days)
+    raise FeatureBuildError(
+        f"Cannot build daily feature '{name}' from the Open-Meteo payload. "
+        "Add a mapping in app/services/weather.py CONFIRMED_DAILY_AGGREGATIONS "
+        "once the training schema is confirmed. Refusing to invent values "
+        "(Project.md §19)."
+    )

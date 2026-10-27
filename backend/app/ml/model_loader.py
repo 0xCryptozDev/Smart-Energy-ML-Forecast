@@ -92,5 +92,7 @@ def validate_feature_schema(
         )
 
 
-# TODO: โหลด preprocessing pipeline (scaler/encoder) และเรียก transform ก่อน predict
-#       ให้ preprocessing version ตรงกับตอน train (งาน C2)
+# ✅ ปิดงาน C2: artifact ที่ทีม ml ส่งมาตั้งแต่ hourly/daily แล้วรวม preprocessing
+#    ไว้ในตัว object ที่มี .predict() (daily เป็น sklearn Pipeline) — ไม่ต้องโหลด
+#    pipeline แยกอีก · ถ้า artifact ในอนาคตแยก preprocessing ค่อยเพิ่มขั้น transform
+#    ที่นี่พร้อมตรวจ preprocessing version
