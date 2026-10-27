@@ -1,37 +1,40 @@
-import { useEffect, useMemo, useState } from 'react'
-import { getForecast, getForecastHistory } from '../services/api.js'
-import HourlyChart from '../components/HourlyChart.jsx'
-import DailyChart from '../components/DailyChart.jsx'
-import DisclaimerNote from '../components/DisclaimerNote.jsx'
-import { Skeleton } from '../components/Skeleton.jsx'
-import { ChevronDownIcon } from '../components/Icons.jsx'
+import { useEffect, useMemo, useState } from "react";
+import { getForecast, getForecastHistory } from "../services/api.js";
+import HourlyChart from "../components/HourlyChart.jsx";
+import DailyChart from "../components/DailyChart.jsx";
+import DisclaimerNote from "../components/DisclaimerNote.jsx";
+import { Skeleton } from "../components/Skeleton.jsx";
+import { ChevronDownIcon } from "../components/Icons.jsx";
 
-const PAGE_SIZE = 10
+const PAGE_SIZE = 10;
 
 /** เวลา ISO -> วันที่+เวลาแบบอ่านง่าย (Asia/Bangkok) */
 function formatDateTime(iso) {
-  if (typeof iso !== 'string') return '-'
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleString('th-TH', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Asia/Bangkok',
-  })
+  if (typeof iso !== "string") return "-";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("th-TH", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Asia/Bangkok",
+  });
 }
 
 function formatNumber(value) {
   return Number.isFinite(value)
-    ? value.toLocaleString('th-TH', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-    : '-'
+    ? value.toLocaleString("th-TH", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })
+    : "-";
 }
 
 function peakKwOf(hourly) {
   const peak = (hourly ?? []).reduce(
     (best, row) => (best === null || row.power_kw > best.power_kw ? row : best),
     null,
-  )
-  return peak ? peak.power_kw : null
+  );
+  return peak ? peak.power_kw : null;
 }
 
 /**
@@ -39,80 +42,88 @@ function peakKwOf(hourly) {
  * ตารางด้านซ้าย + แผงรายละเอียดด้านขวา — เรียก API จริงเท่านั้น (ห้ามข้อมูลปลอม §19)
  */
 export default function History() {
-  const [items, setItems] = useState([])
-  const [total, setTotal] = useState(null)
-  const [page, setPage] = useState(1)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(null);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   // ฟิลเตอร์ฝั่งหน้าเว็บ (จากรายการที่โหลดมาแล้ว) — รอ backend รองรับ filter จริง
-  const [search, setSearch] = useState('')
-  const [provinceFilter, setProvinceFilter] = useState('')
+  const [search, setSearch] = useState("");
+  const [provinceFilter, setProvinceFilter] = useState("");
 
-  const [selectedId, setSelectedId] = useState(null)
-  const [detail, setDetail] = useState(null)
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [detailError, setDetailError] = useState(null)
+  const [selectedId, setSelectedId] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState(null);
 
   useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-    setError(null)
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
     // pagination ตามสเปก docs/api.md — page (≥1) + page_size (1–100)
     getForecastHistory({ page, page_size: PAGE_SIZE })
       .then((data) => {
-        if (cancelled) return
-        const list = Array.isArray(data) ? data : (data?.items ?? [])
-        setItems(list)
-        setTotal(Array.isArray(data) ? null : (data?.total ?? null))
+        if (cancelled) return;
+        const list = Array.isArray(data) ? data : (data?.items ?? []);
+        setItems(list);
+        setTotal(Array.isArray(data) ? null : (data?.total ?? null));
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message)
+        if (!cancelled) setError(err.message);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+        if (!cancelled) setLoading(false);
+      });
     return () => {
-      cancelled = true
-    }
-  }, [page])
+      cancelled = true;
+    };
+  }, [page]);
 
   function selectItem(forecastId) {
-    if (selectedId === forecastId) return
-    setSelectedId(forecastId)
-    setDetail(null)
-    setDetailError(null)
-    setDetailLoading(true)
+    if (selectedId === forecastId) return;
+    setSelectedId(forecastId);
+    setDetail(null);
+    setDetailError(null);
+    setDetailLoading(true);
     getForecast(forecastId)
       .then((data) => setDetail(data))
       .catch((err) => setDetailError(err.message))
-      .finally(() => setDetailLoading(false))
+      .finally(() => setDetailLoading(false));
   }
 
   const provinces = useMemo(() => {
     const names = new Set(
-      items.map((item) => item.province).filter((name) => typeof name === 'string'),
-    )
-    return [...names]
-  }, [items])
+      items
+        .map((item) => item.province)
+        .filter((name) => typeof name === "string"),
+    );
+    return [...names];
+  }, [items]);
 
   const filtered = useMemo(() => {
-    const keyword = search.trim().toLowerCase()
+    const keyword = search.trim().toLowerCase();
     return items.filter((item) => {
-      if (provinceFilter && item.province !== provinceFilter) return false
-      if (!keyword) return true
-      const haystack = [item.forecast_id, item.province, item.created_at ?? item.forecast_created_at]
+      if (provinceFilter && item.province !== provinceFilter) return false;
+      if (!keyword) return true;
+      const haystack = [
+        item.forecast_id,
+        item.province,
+        item.created_at ?? item.forecast_created_at,
+      ]
         .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-      return haystack.includes(keyword)
-    })
-  }, [items, search, provinceFilter])
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(keyword);
+    });
+  }, [items, search, provinceFilter]);
 
-  const selected = items.find((item) => item.forecast_id === selectedId)
-  const totalPages = total !== null ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : null
-  const canPrev = page > 1
-  const canNext = totalPages !== null ? page < totalPages : items.length === PAGE_SIZE
+  const selected = items.find((item) => item.forecast_id === selectedId);
+  const totalPages =
+    total !== null ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : null;
+  const canPrev = page > 1;
+  const canNext =
+    totalPages !== null ? page < totalPages : items.length === PAGE_SIZE;
 
   return (
     <>
@@ -154,15 +165,21 @@ export default function History() {
                 </option>
               ))}
             </select>
-            <span className="field-suffix" aria-hidden="true"><ChevronDownIcon size={14} /></span>
+            <span className="field-suffix" aria-hidden="true">
+              <ChevronDownIcon size={14} />
+            </span>
           </span>
         </label>
       </div>
 
       {loading && (
-        <div className="card" role="status" style={{ padding: '4px var(--card-pad)' }}>
+        <div
+          className="card"
+          role="status"
+          style={{ padding: "4px var(--card-pad)" }}
+        >
           <span className="sr-only">กำลังโหลดประวัติ…</span>
-          <div className="skel-row" style={{ borderTop: 'none' }}>
+          <div className="skel-row" style={{ borderTop: "none" }}>
             <Skeleton w="24%" h={12} />
             <Skeleton w="16%" h={12} />
             <Skeleton w="12%" h={12} />
@@ -184,14 +201,18 @@ export default function History() {
         </p>
       )}
       {!loading && !error && items.length === 0 && (
-        <p className="state-empty">ยังไม่มีข้อมูล — จะแสดงผลเมื่อเชื่อมต่อ API ประวัติการพยากรณ์แล้ว</p>
+        <p className="state-empty">
+          ยังไม่มีข้อมูล — จะแสดงผลเมื่อเชื่อมต่อ API ประวัติการพยากรณ์แล้ว
+        </p>
       )}
 
       {items.length > 0 && (
         <div className="history-layout">
-          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="card" style={{ padding: 0, overflow: "hidden" }}>
             <table className="history-table">
-              <caption className="sr-only">ประวัติการพยากรณ์ทั้งหมด เลือกแถวเพื่อเปิดรายละเอียด</caption>
+              <caption className="sr-only">
+                ประวัติการพยากรณ์ทั้งหมด เลือกแถวเพื่อเปิดรายละเอียด
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">วันที่พยากรณ์</th>
@@ -205,20 +226,28 @@ export default function History() {
                   <tr
                     key={item.forecast_id}
                     tabIndex={0}
-                    aria-current={selectedId === item.forecast_id ? 'true' : undefined}
-                    className={selectedId === item.forecast_id ? 'row-selected' : ''}
+                    aria-current={
+                      selectedId === item.forecast_id ? "true" : undefined
+                    }
+                    className={
+                      selectedId === item.forecast_id ? "row-selected" : ""
+                    }
                     onClick={() => selectItem(item.forecast_id)}
                     onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        selectItem(item.forecast_id)
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        selectItem(item.forecast_id);
                       }
                     }}
                   >
-                    <td>{formatDateTime(item.forecast_created_at ?? item.created_at)}</td>
-                    <td>{item.province ?? '-'}</td>
+                    <td>
+                      {formatDateTime(
+                        item.forecast_created_at ?? item.created_at,
+                      )}
+                    </td>
+                    <td>{item.province ?? "-"}</td>
                     <td>{formatNumber(item.system_capacity_kwp)}</td>
-                    <td>{item.model_version ?? '-'}</td>
+                    <td>{item.model_version ?? "-"}</td>
                   </tr>
                 ))}
                 {filtered.length === 0 && (
@@ -231,15 +260,25 @@ export default function History() {
               </tbody>
             </table>
 
-            <div className="pagination" style={{ padding: '0 12px 12px' }}>
-              <button type="button" disabled={!canPrev} onClick={() => setPage((p) => p - 1)}>
+            <div className="pagination" style={{ padding: "0 12px 12px" }}>
+              <button
+                type="button"
+                className="button-secondary"
+                disabled={!canPrev}
+                onClick={() => setPage((p) => p - 1)}
+              >
                 ก่อนหน้า
               </button>
               <span className="pagination-info">
                 หน้า {page}
-                {totalPages !== null ? ` / ${totalPages}` : ''}
+                {totalPages !== null ? ` / ${totalPages}` : ""}
               </span>
-              <button type="button" disabled={!canNext} onClick={() => setPage((p) => p + 1)}>
+              <button
+                type="button"
+                className="button-secondary"
+                disabled={!canNext}
+                onClick={() => setPage((p) => p + 1)}
+              >
                 ถัดไป
               </button>
             </div>
@@ -263,7 +302,11 @@ export default function History() {
                     : selectedId}
                 </p>
 
-                {detailLoading && <p className="state-loading" role="status">กำลังโหลดรายละเอียด…</p>}
+                {detailLoading && (
+                  <p className="state-loading" role="status">
+                    กำลังโหลดรายละเอียด…
+                  </p>
+                )}
                 {detailError && (
                   <p role="alert" className="state-error">
                     โหลดรายละเอียดไม่สำเร็จ: {detailError}
@@ -274,18 +317,20 @@ export default function History() {
                   <div className="fade-swap" key={String(selectedId)}>
                     <div className="kv-row">
                       <span>จังหวัด</span>
-                      <strong>{detail.province ?? '-'}</strong>
+                      <strong>{detail.province ?? "-"}</strong>
                     </div>
                     <div className="kv-row">
                       <span>กำลังติดตั้ง</span>
-                      <strong>{formatNumber(detail.system_capacity_kwp)} kWp</strong>
+                      <strong>
+                        {formatNumber(detail.system_capacity_kwp)} kWp
+                      </strong>
                     </div>
                     <div className="kv-row">
                       <span>กำลังสูงสุดรายชั่วโมง</span>
                       <strong>
                         {peakKwOf(detail.hourly) !== null
                           ? `${formatNumber(peakKwOf(detail.hourly))} kW`
-                          : '-'}
+                          : "-"}
                       </strong>
                     </div>
                     <div className="kv-row">
@@ -293,21 +338,25 @@ export default function History() {
                       <strong>
                         {detail.daily?.[0]
                           ? `${formatNumber(Number(detail.daily[0].energy_kwh))} kWh`
-                          : '-'}
+                          : "-"}
                       </strong>
                     </div>
                     <div className="kv-row">
                       <span>โมเดล</span>
-                      <strong>{detail.model_version ?? '-'}</strong>
+                      <strong>{detail.model_version ?? "-"}</strong>
                     </div>
 
                     <div className="detail-note">
                       <DisclaimerNote text={detail.disclaimer} />
                     </div>
 
-                    <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>กำลังผลิตรายชั่วโมง</h3>
+                    <h3 style={{ fontSize: "0.95rem", marginBottom: 4 }}>
+                      กำลังผลิตรายชั่วโมง
+                    </h3>
                     <HourlyChart data={detail.hourly ?? []} />
-                    <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>พลังงานรายวัน</h3>
+                    <h3 style={{ fontSize: "0.95rem", marginBottom: 4 }}>
+                      พลังงานรายวัน
+                    </h3>
                     <DailyChart data={detail.daily ?? []} />
                   </div>
                 )}
@@ -317,5 +366,5 @@ export default function History() {
         </div>
       )}
     </>
-  )
+  );
 }
