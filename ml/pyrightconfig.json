@@ -1,0 +1,14 @@
+{
+  "include": [
+    "scripts/prepare_daily.py",
+    "scripts/train_daily.py",
+    "scripts/evaluate_models.py",
+    "scripts/validate_thai_weather.py",
+    "scripts/predict_daily.py"
+  ],
+  "venvPath": "..",
+  "venv": ".venv",
+  "pythonVersion": "3.13",
+  "typeCheckingMode": "basic",
+  "useLibraryCodeForTypes": false
+}

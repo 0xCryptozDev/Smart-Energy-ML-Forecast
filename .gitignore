@@ -17,3 +17,10 @@ Thumbs.db
 
 # Cryptoz Plugin
 .cryptoz
+
+# Local verification output
+.tmp/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/

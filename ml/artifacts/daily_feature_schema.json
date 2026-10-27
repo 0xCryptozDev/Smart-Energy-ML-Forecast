@@ -1,0 +1,10 @@
+[
+  "radiation_mean_wm2",
+  "radiation_max_wm2",
+  "temperature_mean_c",
+  "temperature_min_c",
+  "temperature_max_c",
+  "day_sin",
+  "day_cos",
+  "plant_id"
+]
