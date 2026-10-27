@@ -14,6 +14,8 @@
   --border: #e6e6e6;
   --rule: #f0f0f0;
   --control: #d4d4d4;
+  --control-hover: #b9b9b9;
+  --negative-border: #f2cfcf;
   --grid: #e5e5e5;
   --text: #141414;
   --muted: #6b6b6b;
@@ -300,11 +302,6 @@ select {
   flex: none;
 }
 
-.badge-success {
-  background: var(--pill-positive-bg);
-  color: var(--pill-positive-ink);
-}
-
 /* ---------- Filter bar (Dashboard) ---------- */
 .filter-bar {
   display: flex;
@@ -336,7 +333,7 @@ select {
 }
 
 .field-control:hover {
-  border-color: #b9b9b9;
+  border-color: var(--control-hover);
 }
 
 .field-control select,
@@ -349,6 +346,7 @@ select {
   min-width: 0;
   background: transparent;
   color: var(--text);
+  caret-color: var(--text);
 }
 
 .field-control select {
@@ -636,7 +634,7 @@ select {
   color: var(--pill-negative-ink);
   padding: 12px 16px;
   background: var(--pill-negative-bg);
-  border: 1px solid #f2cfcf;
+  border: 1px solid var(--negative-border);
   border-radius: var(--radius-card);
   font-size: 0.85rem;
   margin: 0 0 12px;
@@ -733,6 +731,10 @@ select {
 
 .history-table tbody tr:focus-visible {
   outline-offset: -2px;
+}
+
+.history-table td.empty-cell {
+  color: var(--muted);
 }
 
 /* ---------- Detail aside ---------- */

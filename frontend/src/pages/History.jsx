@@ -223,7 +223,7 @@ export default function History() {
                 ))}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={4} style={{ color: '#7b8794' }}>
+                    <td colSpan={4} className="empty-cell">
                       ไม่พบรายการที่ตรงกับเงื่อนไข
                     </td>
                   </tr>
