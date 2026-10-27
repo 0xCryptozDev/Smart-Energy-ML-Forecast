@@ -1024,6 +1024,16 @@ select {
     display: none;
   }
 
+  /* iPhone notch / home indicator — ขยับออกจาก safe area */
+  .mobile-bar {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  .main {
+    padding-bottom: max(40px, env(safe-area-inset-bottom));
+  }
+
   .mobile-bar {
     display: flex;
     align-items: center;
@@ -1118,6 +1128,21 @@ select {
     display: block;
     overflow-x: auto;
     white-space: nowrap;
+  }
+}
+
+/* ---------- อุปกรณ์สัมผัสทุกความกว้างจอ (โน้ตบุ๊ก/จอเดสก์ท็อปแบบ touch ด้วย):
+   เป้าสัมผัส 44px — เช็คด้วย input method ไม่ใช่ความกว้างจอ ---------- */
+@media (pointer: coarse) {
+  .field-control,
+  .button-primary,
+  .pagination button,
+  .nav-item {
+    min-height: 44px;
+  }
+
+  .button-secondary {
+    min-height: 44px;
   }
 }
 
