@@ -26,6 +26,13 @@ async function request(path, options = {}) {
       const body = await response.json()
       if (body && typeof body.detail === 'string') {
         message = body.detail
+      } else if (body && Array.isArray(body.detail)) {
+        // 422 ของ FastAPI: detail เป็น list ของ object (เช่น validation/capacity error)
+        // — ดึง msg แต่ละรายการมาแสดงให้ผู้ใช้เห็นสาเหตุจริง (docs/api.md)
+        const msgs = body.detail
+          .map((item) => (item && typeof item.msg === 'string' ? item.msg : null))
+          .filter(Boolean)
+        if (msgs.length > 0) message = msgs.join(' · ')
       }
     } catch {
       // response ไม่ใช่ JSON — ใช้ message ตั้งต้น

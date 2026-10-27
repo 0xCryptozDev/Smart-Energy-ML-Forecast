@@ -188,9 +188,9 @@ export default function ModelEvaluation() {
           โหลดผลประเมินไม่สำเร็จ: {error}
         </p>
       )}
-      {!loading && !error && !evaluation && (
+      {!loading && !error && (!evaluation || evaluation.rows.length === 0) && (
         <p className="state-empty">
-          ยังไม่มีข้อมูล — ตาราง MAE / RMSE / R² / nMAE จะแสดงเมื่อเชื่อมต่อ API ผลประเมินโมเดลแล้ว
+          ยังไม่มีข้อมูลผลประเมินโมเดล — ตาราง MAE / RMSE / R² / nMAE จะแสดงเมื่อระบบมีข้อมูลจาก evaluation reports แล้ว
         </p>
       )}
 
