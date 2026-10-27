@@ -1,31 +1,31 @@
-/* Solar Energy · ML Forecast — คืนต้นแบบ .taste-skill/before (ui-ux-pro-max)
-   แสงแดดลง chrome: badge โลโก้ + ปุ่มหลัก gradient ดวงอาทิตย์ · pill เมนู active เข้ม
-   การ์ดขาวเงานุ่ม · แก้จุดที่ audit ของ before ติด: contrast ≥ 4.5:1, เงาหนัก → เงานุ่ม */
+/* Solar Energy · ML Forecast — ทิศทาง "ลานแดดยามเช้า" ตามรูปอ้างอิง (Lumos-style)
+   พื้นครีมอบอุ่น · การ์ดขาวมุมมนไร้ขอบเงานุ่ม · ส้มสดลงฟิลใหญ่/ข้อมูลหลักเท่านั้น
+   ตัวเลขใหญ่เป็นพระเอก · ภาพประกอบ SVG · contrast ≥4.5:1 + touch 44px (ui-ux-pro-max) */
 
 * {
   box-sizing: border-box;
 }
 
 :root {
-  --ground: #f1f5f9;
+  --ground: #f2f0e5; /* ครีมกระดาษ — พื้นทั้งระบบ */
   --surface: #ffffff;
-  --raised: #f1f5f9; /* hover บนพื้นขาว */
-  --active: #e8eef5; /* แถวที่เลือกในตาราง */
-  --border: #e2e8f0;
-  --rule: #eef2f7;
-  --control: #cbd5e1;
-  --control-hover: #94a3b8;
+  --raised: #f6f4ea; /* hover บนการ์ดขาว */
+  --active: #f0ede0; /* แถวที่เลือกในตาราง */
+  --border: #e6e2d3; /* เส้นควบคุม/อินพุต */
+  --rule: #efecdf; /* เส้นคั่นในการ์ด */
+  --control: #d8d3c2;
+  --control-hover: #b0aa96;
   --negative-border: #f2cfcf;
-  --grid: #e2e8f0;
-  --text: #0f172a;
-  --muted: #475569; /* slate-600 — ผ่าน 4.5:1 ทั้งบนขาวและบน ground */
-  --nav-active: #1e293b; /* pill เมนูที่ถูกเลือก — เข้มตามต้นแบบ before */
-  --nav-active-ink: #f8fafc;
-  --nav-active-icon: #f7b733;
-  --sun-from: #f7b733; /* gradient ดวงอาทิตย์ — ค่าเดียวกับปุ่ม/ตราของ before */
-  --sun-to: #eb6834;
-  --sun-ink: #431407; /* ตัวหนังสือบน gradient สว่าง — จุดเข้มสุดของ gradient ยัง ≥ 4.9:1 */
-  --accent: #ea580c; /* สีแดดบน data หลัก (เส้นกราฟกำลังผลิต) — ≥3:1 บนพื้นขาว */
+  --grid: #ece9dc; /* เส้นกริดกราฟ */
+  --text: #23201a; /* หมึกอุ่น */
+  --muted: #5f5c51; /* เทาอุ่น — ≥4.5:1 ทั้งบนขาวและครีม */
+  --brand-from: #f7b733; /* gradient คงเฉพาะตราโลโก้/ดวงอาทิตย์ประกอบ (แบรนด์เดิม) */
+  --brand-to: #eb6834;
+  --orange: #f97316; /* ฟิลส้มใหญ่ (ปุ่ม/pill progress) — คู่หมึกเข้มเสมอ */
+  --orange-ink: #431407; /* ตัวอักษรบนฟิลส้ม — 5.6:1 ผ่าน AA */
+  --accent: #ea580c; /* สี data หลัก (เส้นกราฟ/แท่งวันนี้) — ≥3:1 บนขาว */
+  --accent-ink: #c2410c; /* ตัวอักษรส้มขนาดเล็ก — ≥4.5:1 บนขาวและครีม */
+  --bar-neutral: #cfc9b4; /* แท่งเทียบที่ไม่ใช่วันนี้ — อ่านค่าจาก y-axis/tooltip เป็นหลัก */
   --positive: #2e7d32;
   --negative: #c4242a;
   --warning: #92400e;
@@ -36,28 +36,28 @@
   --pill-warning-bg: #fffbeb;
   --pill-warning-ink: #92400e;
   --pill-warning-border: #fde68a;
-  --radius-card: 12px;
-  --radius-control: 8px;
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --shadow-card:
+    0 1px 2px rgba(64, 54, 24, 0.04), 0 4px 12px -8px rgba(64, 54, 24, 0.07);
   --gap: 16px;
   --card-pad: 20px;
   --pad: 32px;
 
-  /* motion tokens (references/motion.md) — ฟีดแบ็กเท่านั้นบน app screen
-     --ease-expo สงวนให้ focal entrance เดียวของระบบ: ผลพยากรณ์มาถึง */
+  /* motion tokens — ฟีดแบ็กเท่านั้นบน app screen (references/motion.md) */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --t-press: 140ms;
   --t-hover: 180ms;
   --t-ui: 240ms;
   --stagger-item: 70ms;
-  /* ลูกเล่น (ผู้ใช้ขอเพิ่มโมชัน) — สปริงเด้งนิดเดียวสำหรับ pop ของตรา/ไอคอน */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 body {
   margin: 0;
-  font-family: 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
+  font-family:
+    "Plus Jakarta Sans", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.55;
   background: var(--ground);
@@ -72,7 +72,7 @@ select {
 }
 
 ::selection {
-  background: rgba(15, 23, 42, 0.1);
+  background: rgba(35, 32, 26, 0.12);
 }
 
 ::-webkit-scrollbar {
@@ -99,39 +99,44 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Layout: open plane — sidebar บนพื้นเดียวกับหน้า คั่นเส้นผม 1px ---------- */
-.layout {
-  display: flex;
-  min-height: 100vh;
-}
-
-.sidebar {
-  width: 232px;
-  flex-shrink: 0;
-  background: var(--surface); /* sidebar ขาวแยกจาก ground — ต้นแบบ before */
-  border-right: 1px solid var(--border);
-  padding: 24px 12px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+/* ---------- Layout: พื้นครีมเดียวทั้งระบบ — nav แถบบนลอยบนพื้นเดียวกับเนื้อหา ---------- */
+.topnav {
   position: sticky;
   top: 0;
-  height: 100vh;
+  z-index: 30;
+  background: var(--ground);
+  padding: 14px var(--pad) 10px;
 }
 
-.sidebar-brand {
-  display: flex;
+.topnav-inner {
+  max-width: 1220px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 10px;
-  padding: 0 8px;
 }
 
+.topnav .sidebar-brand {
+  justify-self: start;
+}
+
+.topnav-menu {
+  display: flex;
+  gap: 4px;
+  justify-self: center;
+}
+
+.topnav-status {
+  justify-self: end;
+}
+
+/* ตราโลโก้ gradient — ที่เดียวที่คง gradient แบรนด์เดิมไว้ */
 .brand-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  color: #fff; /* ดวงอาทิตย์ขาวบน badge gradient — ตราสินค้าตามต้นแบบ before */
-  background: linear-gradient(135deg, var(--sun-from), var(--sun-to));
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--brand-from), var(--brand-to)); /* taste-skill-ignore — ตราโลโก้/ดวงอาทิตย์ประกอบ: ตัวตนแบรนด์ จุดเดียวที่เก็บ gradient */
   box-shadow: 0 1px 2px rgba(235, 104, 52, 0.25);
   display: grid;
   place-items: center;
@@ -143,7 +148,13 @@ select {
 }
 
 .sidebar-brand:hover .brand-icon svg {
-  transform: rotate(90deg); /* ดวงอาทิตย์หมุนครั้งเดียวเมื่อชี้ — ลูกเล่นเบา ๆ */
+  transform: rotate(90deg); /* ดวงอาทิตย์หมุนครั้งเดียวเมื่อชี้ — ลูกเล่นเดิม */
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .brand-text {
@@ -162,34 +173,23 @@ select {
   color: var(--muted);
 }
 
-.sidebar-label {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--muted);
-  padding-left: 8px;
-}
-
-.sidebar-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 34px;
-  padding: 6px 10px;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
   border: none;
-  border-radius: 6px;
   background: none;
   color: var(--muted);
   font-size: 0.9rem;
   cursor: pointer;
   text-align: left;
-  transition: background-color var(--t-hover) ease, color var(--t-hover) ease, transform var(--t-press) var(--ease-out);
+  transition:
+    background-color var(--t-hover) ease,
+    color var(--t-hover) ease,
+    transform var(--t-press) var(--ease-out),
+    box-shadow var(--t-hover) ease;
 }
 
 .nav-item:active {
@@ -202,13 +202,15 @@ select {
   }
 }
 
-.nav-item.active {
-  background: var(--nav-active); /* pill เข้มตามต้นแบบ before */
-  color: var(--nav-active-ink);
+/* pill ขาวเงาบนครีม — active ตามรูปอ้างอิง */
+.topnav .nav-item.active {
+  background: var(--surface);
+  border: 1px solid #eceadf;
+  color: var(--text);
 }
 
-.nav-item.active .nav-icon {
-  color: var(--nav-active-icon); /* ไอคอนสีแดดบน pill เข้ม */
+.topnav .nav-item.active .nav-icon {
+  color: var(--accent);
 }
 
 .nav-icon {
@@ -220,19 +222,22 @@ select {
 
 @media (hover: hover) {
   .nav-item:hover .nav-icon {
-    transform: scale(1.15); /* ไอคอนเด้งนิดเมื่อชี้ */
+    transform: scale(1.15); /* ไอคอนเด้งนิดเมื่อชี้ — ลูกเล่นเดิม */
   }
 }
 
-.sidebar-status {
-  margin-top: auto;
-  padding: 12px 8px 0;
-  border-top: 1px solid var(--border);
-  font-size: 0.8rem;
-  color: var(--muted);
+/* สถานะระบบ — pill ขาวมุมขวาบน ตำแหน่งเดียวกับ avatar ของรูปอ้างอิง */
+.topnav-status {
   display: flex;
   align-items: center;
   gap: 8px;
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 9px 14px;
+  min-height: 36px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  box-shadow: var(--shadow-card);
 }
 
 .status-dot {
@@ -247,33 +252,21 @@ select {
   background: var(--positive);
   animation: pulse-dot 2.6s ease-out infinite; /* จุดสถานะหายใจ — สื่อว่าระบบ live */
 }
-.status-degraded .status-dot { background: var(--warning); }
-.status-down .status-dot { background: var(--negative); }
-
-.main-wrap {
-  flex: 1;
-  min-width: 0;
+.status-degraded .status-dot {
+  background: var(--warning);
+}
+.status-down .status-dot {
+  background: var(--negative);
 }
 
 .main {
-  padding: 32px var(--pad) 48px;
+  width: 100%;
   max-width: 1220px;
+  margin-inline: auto;
+  padding: 28px var(--pad) 56px;
 }
 
-/* ---------- ริบบิ้นชื่อระบบบนเดสก์ท็อป (ต้นแบบ before — มือถือพับเข้า mobile-bar) ---------- */
-.topbar {
-  display: flex;
-  align-items: center;
-  height: 52px;
-  padding: 0 var(--pad);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
-/* ---------- แถบบนมือถือ (sidebar พับเข้าแถบ 48px + ชีตเมนูเต็มจอ) ---------- */
+/* ---------- แถบบนมือถือ (พับจาก topnav) + ชีตเมนูเต็มจอ — แสดงเมื่อจอ < 880px ---------- */
 .mobile-bar {
   display: none;
 }
@@ -282,7 +275,7 @@ select {
   display: none;
 }
 
-/* ---------- Page header ---------- */
+/* ---------- Page header (หน้า History / ประเมินโมเดล) ---------- */
 .page-header {
   display: flex;
   justify-content: space-between;
@@ -294,7 +287,7 @@ select {
 
 .page-header h1 {
   margin: 0 0 4px;
-  font-size: 1.5rem; /* 24px — ชื่อหน้าแบบนาม ไม่ใช่ hero */
+  font-size: 1.5rem;
   font-weight: 700;
 }
 
@@ -310,10 +303,51 @@ select {
   white-space: nowrap;
 }
 
-/* ---------- Cards: ขาว ขอบ 1px มุม 12 เงานุ่มไม่ลอย (ต้นแบบ before) ---------- */
+/* ---------- Hero: eyebrow + หัวเรื่องใหญ่ + ภาพประกอบโรงไฟฟ้า ---------- */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: end;
+  margin: 8px 0 22px;
+}
+
+.hero-eyebrow {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.hero-title {
+  margin: 0 0 10px;
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  line-height: 1.18;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.hero-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  max-width: 46ch;
+}
+
+.hero-art {
+  align-self: center;
+}
+
+.hero-art svg {
+  display: block;
+  width: min(380px, 40vw);
+  height: auto;
+}
+
+/* ---------- Cards: ขาว ไร้ขอบ มุม 16 เงานุ่ม (ตามรูปอ้างอิง) ---------- */
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid #eceadf;
   border-radius: var(--radius-card);
   padding: var(--card-pad);
   box-shadow: var(--shadow-card);
@@ -414,48 +448,29 @@ select {
   border-color: var(--text);
 }
 
-/* ปุ่มหลัก gradient ดวงอาทิตย์ — คืนต้นแบบ before; หมึกเข้มแทนขาวเพื่อผ่าน contrast AA
-   ลูกเล่น: hover ยกนิดพร้อมเงาแดดอุ่น + sheen วาบผ่านหนึ่งครั้ง */
+/* ปุ่มหลักส้มทึบ — ตามรูปอ้างอิง; หมึกเข้มเสมอเพื่อ contrast AA (5.6:1)
+   ลูกเล่น: hover ยกนิดพร้อมเงาแดดอุ่น */
 .button-primary {
-  position: relative;
-  overflow: hidden;
   min-height: 36px;
   padding: 8px 18px;
-  background: linear-gradient(135deg, var(--sun-from), var(--sun-to));
-  color: var(--sun-ink); /* contrast ≥ 4.9:1 แม้จุดเข้มสุดของ gradient */
+  background: var(--orange);
+  color: var(--orange-ink);
   border: none;
   border-radius: var(--radius-control);
   font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 1px 2px rgba(235, 104, 52, 0.25); /* เงานุ่มระดับ hairline ไม่ลอย */
-  transition: transform var(--t-hover) var(--ease-out), filter var(--t-hover) ease, box-shadow var(--t-hover) ease;
-}
-
-.button-primary .btn-label {
-  position: relative;
-  z-index: 1; /* ตัวหนังสืออยู่เหนือ sheen — contrast ไม่มีทางตก */
-}
-
-.button-primary::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.35) 50%, transparent 58%);
-  transform: translateX(-130%);
-  transition: transform 620ms var(--ease-out);
-  pointer-events: none;
+  transition:
+    transform var(--t-hover) var(--ease-out),
+    box-shadow var(--t-hover) ease,
+    filter var(--t-hover) ease;
 }
 
 .button-primary:hover:not(:disabled) {
-  filter: brightness(1.05) saturate(1.05);
   transform: translateY(-1px);
-  box-shadow: 0 6px 14px -6px rgba(235, 104, 52, 0.5);
-}
-
-.button-primary:hover:not(:disabled)::after {
-  transform: translateX(130%);
+  box-shadow: 0 8px 18px -10px rgba(249, 115, 22, 0.75);
+  filter: saturate(1.06);
 }
 
 .button-primary:active:not(:disabled) {
@@ -479,7 +494,10 @@ select {
   border-radius: var(--radius-control);
   font-size: 0.85rem;
   cursor: pointer;
-  transition: transform var(--t-press) var(--ease-out), border-color var(--t-hover) ease, background-color var(--t-hover) ease;
+  transition:
+    transform var(--t-press) var(--ease-out),
+    border-color var(--t-hover) ease,
+    background-color var(--t-hover) ease;
 }
 
 .button-secondary:hover:not(:disabled) {
@@ -494,6 +512,76 @@ select {
 .button-secondary:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* ---------- pill progress: peak ÷ กำลังติดตั้ง (โมทีฟ pill ใหญ่จากรูปอ้างอิง) ---------- */
+.gauge-block {
+  margin-top: 14px;
+}
+
+.gauge-pill {
+  height: 46px;
+  display: flex;
+  align-items: stretch;
+  background: var(--raised);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.gauge-fill {
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: var(--orange-ink);
+  font-weight: 700;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  transition: width 600ms var(--ease-out);
+}
+
+.gauge-label-aside {
+  margin-left: 10px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- แถบขีด: ชั่วโมงที่ผลิต ≥50% ของ peak วันนี้ (โมทีฟขีดจากรูปอ้างอิง) ---------- */
+.tick-strip {
+  display: flex;
+  gap: 3px;
+  margin-top: 8px;
+}
+
+.tick {
+  flex: 1;
+  height: 26px;
+  border-radius: 3px;
+  background: var(--bar-neutral);
+}
+
+.tick.on {
+  background: var(--accent);
+}
+
+/* ---------- Legend จตุรัสเล็ก (สีซีรีส์ของกราฟแท่ง) ---------- */
+.legend {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+  margin-right: 6px;
 }
 
 /* ---------- Meta strip: card เดียวแบ่งด้วยเส้น 1px ---------- */
@@ -513,7 +601,9 @@ select {
   gap: 2px;
 }
 
-.meta-strip .meta-cell:last-child { border-right: none; }
+.meta-strip .meta-cell:last-child {
+  border-right: none;
+}
 
 .meta-strip small {
   font-size: 0.75rem;
@@ -526,12 +616,12 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Grids: คอลัมน์หลัก + rail 384px (blueprint overview) ---------- */
+/* ---------- Grids: คอลัมน์หลัก + rail 384px ---------- */
 .results-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 384px;
   gap: 16px;
-  align-items: start;
+  align-items: stretch; /* สองคอลัมน์จบบรรทัดเดียวกัน — บรรทัดล่างเดียวกันตามรูปอ้างอิง */
 }
 
 .results-main,
@@ -540,6 +630,10 @@ select {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+}
+
+.results-side > :last-child {
+  flex: 1; /* การ์ดท้าย rail เติมความสูงให้ขอบล่างแนวเดียวกับคอลัมน์หลัก */
 }
 
 /* ---------- หน้าว่าง: กรอบคงอยู่ + รายการอ้างอิงจริงด้านขวา ---------- */
@@ -568,7 +662,7 @@ select {
 }
 
 .big-stat {
-  font-size: 1.875rem; /* 30px — ตัวเลขคำตอบของหน้า นำสายตา */
+  font-size: 2.375rem; /* 38px — ตัวเลขคำตอบของหน้า พระเอกตามรูปอ้างอิง */
   font-weight: 600;
   line-height: 1.15;
   color: var(--text);
@@ -576,8 +670,8 @@ select {
 }
 
 .big-stat .unit {
-  font-size: 0.85rem;
-  font-weight: 400;
+  font-size: 0.95rem;
+  font-weight: 500;
   color: var(--muted);
   margin-left: 4px;
 }
@@ -607,10 +701,11 @@ select {
   text-align: right;
 }
 
+/* กล่องคำแนะนำ — โทนส้มอ่อนของแบรนด์ (แนะนำช่วงใช้ไฟ = ข้อเสนอของระบบ) */
 .recommend-box {
-  border: 1px solid var(--pill-warning-border);
-  background: var(--pill-warning-bg);
-  border-radius: var(--radius-card);
+  border: 1px solid #f6d3b6;
+  background: #feeee2;
+  border-radius: var(--radius-control);
   padding: 12px 14px;
   margin-top: 12px;
 }
@@ -618,10 +713,11 @@ select {
 .recommend-box strong {
   display: block;
   font-size: 0.88rem;
+  color: var(--orange-ink);
 }
 
 .recommend-box small {
-  color: var(--pill-warning-ink);
+  color: #7c4a1e;
   font-size: 0.78rem;
 }
 
@@ -692,7 +788,7 @@ select {
 }
 
 .state-loading::before {
-  content: '';
+  content: "";
   width: 14px;
   height: 14px;
   flex-shrink: 0;
@@ -803,7 +899,7 @@ select {
 }
 
 .history-table tbody tr.row-selected td,
-.history-table tbody tr[aria-current='true'] td {
+.history-table tbody tr[aria-current="true"] td {
   background: var(--active);
 }
 
@@ -926,8 +1022,7 @@ select {
 }
 
 /* recharts วัดความกว้างข้อความด้วย span ซ่อนนอกจอ (top:-20000px, aria-hidden)
-   แต่วาง left:0 ไว้ — ย้ายออกจากขอบซ้ายจอ ไม่ให้ถูกนับเป็นข้อความชิดขอบ
-   (การวัดขนาดไม่ขึ้นกับตำแหน่ง จึงไม่กระทบการคำนวณกราฟ) */
+   แต่วาง left:0 ไว้ — ย้ายออกจากขอบซ้ายจอ ไม่ให้ถูกนับเป็นข้อความชิดขอบ */
 #recharts_measurement_span {
   left: -9999px !important;
 }
@@ -948,14 +1043,14 @@ select {
   color: var(--muted);
 }
 
-/* ---------- Skeleton loading (§11): แท่งเทาเงียบ ๆ ตามขนาดจริง ไม่มี shimmer ---------- */
+/* ---------- Skeleton loading: แท่งครีมหายใจเบา ๆ ตามขนาดจริง ---------- */
 .skel {
   display: block;
   height: 14px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--rule), #e6ebf2, var(--rule));
+  background: linear-gradient(90deg, var(--rule), #f4f1e6, var(--rule)); /* taste-skill-ignore — skeleton shimmer: สัญญาณกำลังโหลด */
   background-size: 200% 100%;
-  animation: shimmer 1.6s linear infinite; /* โครงร่างหายใจ — รู้ทันทีว่ากำลังโหลด */
+  animation: shimmer 1.6s linear infinite;
 }
 
 @keyframes shimmer {
@@ -1001,8 +1096,8 @@ select {
   flex-shrink: 0;
 }
 
-/* ---------- Motion: ฟีดแบ็กเท่านั้น (กด/ชี้/เมนูเปิด/แถวมาถึง) ----------
-   ผลพยากรณ์มาถึงหลังกดปุ่ม — ไต่ขึ้นทีละบล็อก stagger 70ms (list-item stagger) */
+/* ---------- Motion: ฟีดแบ็กเท่านั้น (กด/ชี้/เมนูเปิด/แถวมาถึง)
+   ผลพยากรณ์มาถึงหลังกดปุ่ม — ไต่ขึ้นทีละบล็อก stagger 70ms ---------- */
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -1048,15 +1143,23 @@ select {
     animation: drop-in var(--t-ui) var(--ease-out) both;
   }
 
-  /* รอบพยากรณ์ล่าสุด — แถวไต่ขึ้นไล่กันเบา ๆ (stagger 70ms) */
+  /* รอบพยากรณ์ล่าสุด — แถวไต่ขึ้นไล่กันเบา ๆ */
   .recent-row {
     animation: rise-in var(--t-ui) var(--ease-out) both;
   }
 
-  .recent-row:nth-child(3) { animation-delay: var(--stagger-item); }
-  .recent-row:nth-child(4) { animation-delay: calc(var(--stagger-item) * 2); }
-  .recent-row:nth-child(5) { animation-delay: calc(var(--stagger-item) * 3); }
-  .recent-row:nth-child(6) { animation-delay: calc(var(--stagger-item) * 4); }
+  .recent-row:nth-child(3) {
+    animation-delay: var(--stagger-item);
+  }
+  .recent-row:nth-child(4) {
+    animation-delay: calc(var(--stagger-item) * 2);
+  }
+  .recent-row:nth-child(5) {
+    animation-delay: calc(var(--stagger-item) * 3);
+  }
+  .recent-row:nth-child(6) {
+    animation-delay: calc(var(--stagger-item) * 4);
+  }
 }
 
 @keyframes pop-in {
@@ -1147,7 +1250,7 @@ select {
   border: 0;
 }
 
-/* ---------- Responsive: iPad ---------- */
+/* ---------- Responsive: iPad — เลย์เอาต์หลายคอลัมน์พับเป็นคอลัมน์เดียว ---------- */
 @media (max-width: 960px) {
   .results-grid,
   .history-layout,
@@ -1155,23 +1258,24 @@ select {
   .empty-layout {
     grid-template-columns: 1fr;
   }
+
+  .hero-art {
+    width: auto;
+  }
+
+  .hero-art svg {
+    width: min(300px, 44vw);
+  }
 }
 
-/* ---------- Responsive: มือถือ — sidebar พับเป็นแถบ 48px + ชีตเต็มจอ ---------- */
-@media (max-width: 720px) {
-  .sidebar,
-  .topbar {
+/* ---------- Responsive: จอแคบ — topnav พับเป็นแถบ 48px + ชีตเมนูเต็มจอ ---------- */
+@media (max-width: 880px) {
+  .topnav {
     display: none;
   }
 
-  /* iPhone notch / home indicator — ขยับออกจาก safe area */
-  .mobile-bar {
-    padding-left: max(16px, env(safe-area-inset-left));
-    padding-right: max(16px, env(safe-area-inset-right));
-  }
-
-  .main {
-    padding-bottom: max(40px, env(safe-area-inset-bottom));
+  .hero-art {
+    display: none; /* พื้นที่แนวตั้งจำกัด — เนื้อหามาก่อนภาพประกอบ */
   }
 
   .mobile-bar {
@@ -1179,8 +1283,10 @@ select {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    height: 48px;
+    height: 52px;
     padding: 0 16px;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
     background: var(--surface);
     border-bottom: 1px solid var(--border);
     position: sticky;
@@ -1199,6 +1305,7 @@ select {
   .mobile-brand .brand-icon {
     width: 26px;
     height: 26px;
+    border-radius: 8px;
   }
 
   .mobile-menu {
@@ -1220,6 +1327,8 @@ select {
     z-index: 50;
     background: var(--surface);
     padding: 16px;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
   }
 
   .mobile-sheet-head {
@@ -1230,17 +1339,35 @@ select {
   }
 
   .mobile-sheet .nav-item {
+    width: 100%;
     min-height: 44px;
     font-size: 0.95rem;
   }
 
-  .mobile-sheet .sidebar-status {
-    margin-top: 24px;
-    border-top: 1px solid var(--border);
+  /* ชีตพื้นขาว — active เป็น pill ครีม ไม่ใช่ขาวบนขาว */
+  .mobile-sheet .nav-item.active {
+    background: var(--active);
   }
 
+  .mobile-sheet .nav-item.active .nav-icon {
+    color: var(--accent);
+  }
+
+  .mobile-sheet .topnav-status {
+    margin-top: 24px;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+    padding: 12px 0 0;
+    justify-self: start;
+  }
+}
+
+/* ---------- Responsive: มือถือ — ปรับขนาดอ่านง่าย + เป้าสัมผัส ---------- */
+@media (max-width: 720px) {
   .main {
     padding: 20px 16px 40px;
+    padding-bottom: max(40px, env(safe-area-inset-bottom));
   }
 
   .page-header h1 {
@@ -1271,8 +1398,8 @@ select {
   }
 }
 
-/* ---------- อุปกรณ์สัมผัสทุกความกว้างจอ (โน้ตบุ๊ก/จอเดสก์ท็อปแบบ touch ด้วย):
-   เป้าสัมผัส 44px — เช็คด้วย input method ไม่ใช่ความกว้างจอ ---------- */
+/* ---------- อุปกรณ์สัมผัสทุกความกว้างจอ: เป้าสัมผัส 44px
+   (เช็คด้วย input method ไม่ใช่ความกว้างจอ) ---------- */
 @media (pointer: coarse) {
   .field-control,
   .button-primary,
@@ -1298,5 +1425,18 @@ select {
 
   .state-loading::before {
     animation: none;
+  }
+}
+
+/* แถวของ legend (สวอตช์ + ป้ายชื่อซีรีส์) */
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* จอระดับกลาง — ข้อความสถานะยาว เหลือจุดสถานะพอ (ผู้อ่าน screen reader ได้ข้อความเต็ม) */
+@media (max-width: 1100px) {
+  .nav-status-text {
+    display: none;
   }
 }
