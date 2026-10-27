@@ -3,6 +3,7 @@ import { getForecast, getForecastHistory } from '../services/api.js'
 import HourlyChart from '../components/HourlyChart.jsx'
 import DailyChart from '../components/DailyChart.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
+import { ChevronDownIcon } from '../components/Icons.jsx'
 
 const PAGE_SIZE = 10
 
@@ -19,7 +20,9 @@ function formatDateTime(iso) {
 }
 
 function formatNumber(value) {
-  return Number.isFinite(value) ? value.toFixed(1) : '-'
+  return Number.isFinite(value)
+    ? value.toLocaleString('th-TH', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : '-'
 }
 
 function peakKwOf(hourly) {
@@ -150,12 +153,12 @@ export default function History() {
                 </option>
               ))}
             </select>
-            <span className="field-suffix" aria-hidden="true">⌄</span>
+            <span className="field-suffix" aria-hidden="true"><ChevronDownIcon size={14} /></span>
           </span>
         </label>
       </div>
 
-      {loading && <p className="state-loading">กำลังโหลดประวัติ…</p>}
+      {loading && <p className="state-loading" role="status">กำลังโหลดประวัติ…</p>}
       {error && (
         <p role="alert" className="state-error">
           โหลดประวัติไม่สำเร็จ: {error}
@@ -169,20 +172,29 @@ export default function History() {
         <div className="history-layout">
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
             <table className="history-table">
+              <caption className="sr-only">ประวัติการพยากรณ์ทั้งหมด เลือกแถวเพื่อเปิดรายละเอียด</caption>
               <thead>
                 <tr>
-                  <th>วันที่พยากรณ์</th>
-                  <th>จังหวัด</th>
-                  <th>กำลังติดตั้ง (kWp)</th>
-                  <th>โมเดล</th>
+                  <th scope="col">วันที่พยากรณ์</th>
+                  <th scope="col">จังหวัด</th>
+                  <th scope="col">กำลังติดตั้ง (kWp)</th>
+                  <th scope="col">โมเดล</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((item) => (
                   <tr
                     key={item.forecast_id}
+                    tabIndex={0}
+                    aria-current={selectedId === item.forecast_id ? 'true' : undefined}
                     className={selectedId === item.forecast_id ? 'row-selected' : ''}
                     onClick={() => selectItem(item.forecast_id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        selectItem(item.forecast_id)
+                      }
+                    }}
                   >
                     <td>{formatDateTime(item.forecast_created_at ?? item.created_at)}</td>
                     <td>{item.province ?? '-'}</td>
@@ -232,7 +244,7 @@ export default function History() {
                     : selectedId}
                 </p>
 
-                {detailLoading && <p className="state-loading">กำลังโหลดรายละเอียด…</p>}
+                {detailLoading && <p className="state-loading" role="status">กำลังโหลดรายละเอียด…</p>}
                 {detailError && (
                   <p role="alert" className="state-error">
                     โหลดรายละเอียดไม่สำเร็จ: {detailError}
@@ -253,7 +265,7 @@ export default function History() {
                       <span>กำลังสูงสุดรายชั่วโมง</span>
                       <strong>
                         {peakKwOf(detail.hourly) !== null
-                          ? `${peakKwOf(detail.hourly).toFixed(1)} kW`
+                          ? `${formatNumber(peakKwOf(detail.hourly))} kW`
                           : '-'}
                       </strong>
                     </div>
@@ -261,7 +273,7 @@ export default function History() {
                       <span>พลังงานรายวัน (วันแรก)</span>
                       <strong>
                         {detail.daily?.[0]
-                          ? `${Number(detail.daily[0].energy_kwh).toFixed(1)} kWh`
+                          ? `${formatNumber(Number(detail.daily[0].energy_kwh))} kWh`
                           : '-'}
                       </strong>
                     </div>

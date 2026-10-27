@@ -1,15 +1,17 @@
 import {
-  LineChart,
-  Line,
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
 } from 'recharts'
+import { CHART_COLORS, TOOLTIP_PROPS } from './chartTheme.js'
 
 /**
- * กราฟเส้นกำลังผลิตรายชั่วโมง (kW) จากผลโมเดล ML รายชั่วโมงเท่านั้น
+ * กราฟกำลังผลิตรายชั่วโมง (kW) จากผลโมเดล ML รายชั่วโมงเอง
+ * เส้น 2px ชิ้นตรง (ไม่ดัดโค้ง — ไม่แต่งค่าระหว่างชั่วโมง) พื้นที่โปร่งจางเบา ๆ
  * props.data: [{ time: ISO string, power_kw: number }]
  */
 export default function HourlyChart({ data = [] }) {
@@ -17,48 +19,68 @@ export default function HourlyChart({ data = [] }) {
     return <p className="state-empty">ยังไม่มีข้อมูลกำลังผลิตรายชั่วโมงจาก API</p>
   }
 
-  const points = data.map((row) => ({
-    // แปลงเวลาเป็น Asia/Bangkok เสมอ (Project.md §5.3) รองรับทั้ง ISO UTC และ +07:00
-    label:
+  // ป้ายแกนเวลา: HH:MM เป็นหลัก แต่จุดเปลี่ยนวัน ใส่วันที่แทน — คนอ่านเห็นพรมแดนวันในผลหลายวัน
+  let lastDate = null
+  const points = data.map((row) => {
+    const date = typeof row.time === 'string' ? row.time.slice(0, 10) : null
+    const time =
       typeof row.time === 'string'
         ? new Date(row.time).toLocaleTimeString('th-TH', {
             hour: '2-digit',
             minute: '2-digit',
             timeZone: 'Asia/Bangkok',
           })
-        : '',
-    powerKw: row.power_kw,
-  }))
+        : ''
+    const dayChanged = date !== null && date !== lastDate
+    lastDate = date
+    return {
+      label: dayChanged
+        ? new Date(row.time).toLocaleDateString('th-TH', {
+            day: 'numeric',
+            month: 'short',
+            timeZone: 'Asia/Bangkok',
+          })
+        : time,
+      powerKw: row.power_kw,
+    }
+  })
 
   return (
     <div className="chart-container">
-      <ResponsiveContainer width="100%" height={300}>
-        <LineChart data={points} margin={{ top: 10, right: 20, bottom: 10, left: 10 }}>
-          <CartesianGrid stroke="#e4e7eb" vertical={false} />
+      <ResponsiveContainer width="100%" height={280}>
+        <AreaChart data={points} margin={{ top: 10, right: 12, bottom: 4, left: 0 }}>
+          <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 11, fill: '#52606d' }}
+            tick={{ fontSize: 11, fill: CHART_COLORS.tick }}
             tickLine={false}
-            axisLine={{ stroke: '#cbd2d9' }}
-            minTickGap={24}
+            axisLine={{ stroke: CHART_COLORS.axis }}
+            minTickGap={28}
+            interval="preserveStartEnd"
           />
           <YAxis
-            label={{ value: 'kW', angle: -90, position: 'insideLeft', fill: '#52606d' }}
-            tick={{ fontSize: 11, fill: '#52606d' }}
+            tick={{ fontSize: 11, fill: CHART_COLORS.tick }}
             tickLine={false}
             axisLine={false}
+            width={44}
           />
-          <Tooltip formatter={(value) => [`${value} kW`, 'กำลังผลิต']} />
-          <Line
-            type="monotone"
+          <Tooltip
+            formatter={(value) => [`${Number(value).toLocaleString('th-TH')} kW`, 'กำลังผลิต']}
+            cursor={{ stroke: CHART_COLORS.axis, strokeDasharray: '3 3' }}
+            {...TOOLTIP_PROPS}
+          />
+          <Area
+            type="linear"
             dataKey="powerKw"
-            stroke="#2a78d6"
+            stroke={CHART_COLORS.line}
             strokeWidth={2}
+            fill={CHART_COLORS.line}
+            fillOpacity={0.07}
             dot={false}
-            activeDot={{ r: 4 }}
+            activeDot={{ r: 3.5, strokeWidth: 2, stroke: '#fff' }}
             isAnimationActive={false}
           />
-        </LineChart>
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   )

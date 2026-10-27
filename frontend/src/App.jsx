@@ -1,14 +1,24 @@
-import { useEffect, useState } from 'react'
-import Dashboard from './pages/Dashboard.jsx'
-import History from './pages/History.jsx'
-import ModelEvaluation from './pages/ModelEvaluation.jsx'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { getHealth } from './services/api.js'
 import PreviewBanner from './preview/PreviewBanner.jsx'
+import {
+  ChartIcon,
+  ClockIcon,
+  CloseIcon,
+  HomeIcon,
+  MenuIcon,
+  SunIcon,
+} from './components/Icons.jsx'
+
+// แยกโหลดเป็นรายหน้า — หน้าประเมินโมเดลไม่พึ่ง recharts จึงไม่ต้องโหลดกราฟ
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
+const History = lazy(() => import('./pages/History.jsx'))
+const ModelEvaluation = lazy(() => import('./pages/ModelEvaluation.jsx'))
 
 const NAV = [
-  { id: 'dashboard', icon: '⌂', label: 'ภาพรวมพยากรณ์' },
-  { id: 'history', icon: '◷', label: 'ประวัติพยากรณ์' },
-  { id: 'evaluation', icon: '▥', label: 'ประเมินโมเดล' },
+  { id: 'dashboard', Icon: HomeIcon, label: 'ภาพรวมพยากรณ์' },
+  { id: 'history', Icon: ClockIcon, label: 'ประวัติพยากรณ์' },
+  { id: 'evaluation', Icon: ChartIcon, label: 'ประเมินโมเดล' },
 ]
 
 const HEALTH_TEXT = {
@@ -18,12 +28,42 @@ const HEALTH_TEXT = {
   checking: 'กำลังตรวจสอบสถานะ…',
 }
 
+/** ปุ่มเมนูหลัก — ใช้ทั้งใน sidebar เดสก์ท็อปและชีตมือถือ */
+function NavList({ activeTab, onSelect }) {
+  return (
+    <nav className="sidebar-nav" aria-label="เมนูหลัก">
+      {NAV.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={`nav-item${activeTab === item.id ? ' active' : ''}`}
+          aria-current={activeTab === item.id ? 'page' : undefined}
+          onClick={() => onSelect(item.id)}
+        >
+          <span className="nav-icon" aria-hidden="true"><item.Icon size={16} /></span>
+          {item.label}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+function StatusLine({ health }) {
+  return (
+    <div className={`sidebar-status status-${health}`}>
+      <span className="status-dot" aria-hidden="true" />
+      {HEALTH_TEXT[health]}
+    </div>
+  )
+}
+
 export default function App() {
   // โหมดตัวอย่าง UI (?preview=1) — แสดงข้อมูลจำลองเพื่อดูดีไซน์เท่านั้น (ดู preview/sampleForecast.js)
   const [isPreview] = useState(
     () => new URLSearchParams(window.location.search).get('preview') === '1',
   )
   const [activeTab, setActiveTab] = useState('dashboard')
+  const [menuOpen, setMenuOpen] = useState(false)
   const [health, setHealth] = useState('checking')
 
   // สถานะจาก GET /health จริง — ไม่อ้างว่าพร้อมใช้งานเองโดยไม่ตรวจ
@@ -35,51 +75,75 @@ export default function App() {
       .catch(() => setHealth('down'))
   }, [])
 
+  function selectTab(id) {
+    setActiveTab(id)
+    setMenuOpen(false)
+  }
+
   return (
     <div className="layout">
+      <a href="#main-content" className="skip-link">ข้ามไปที่เนื้อหาหลัก</a>
+
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <span className="brand-icon" aria-hidden="true">☀</span>
+          <span className="brand-icon" aria-hidden="true"><SunIcon size={18} /></span>
           <div className="brand-text">
             <strong>Solar Energy</strong>
-            <small>ML FORECAST</small>
+            <small>ML Forecast</small>
           </div>
         </div>
 
         <p className="sidebar-label">พื้นที่ทำงาน</p>
-        <nav className="sidebar-nav" aria-label="เมนูหลัก">
-          {NAV.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`nav-item${activeTab === item.id ? ' active' : ''}`}
-              onClick={() => setActiveTab(item.id)}
-            >
-              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
-              {item.label}
-            </button>
-          ))}
-        </nav>
-
-        <div className={`sidebar-status status-${health}`}>
-          <span className="status-dot" aria-hidden="true" />
-          {HEALTH_TEXT[health]}
-        </div>
+        <NavList activeTab={activeTab} onSelect={selectTab} />
+        <StatusLine health={health} />
       </aside>
 
       <div className="main-wrap">
-        <header className="topbar">
-          <span className="topbar-title">
-            ระบบพยากรณ์การผลิตไฟฟ้าจากโซลาร์เซลล์ด้วย Machine Learning
+        {/* มือถือ: sidebar พับเข้าแถบ 48px — ปุ่มเมนูเปิดชีตเต็มจอ */}
+        <div className="mobile-bar">
+          <span className="mobile-brand">
+            <span className="brand-icon" aria-hidden="true"><SunIcon size={14} /></span>
+            Solar Energy
           </span>
-        </header>
+          <button
+            type="button"
+            className="mobile-menu"
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <CloseIcon size={18} /> : <MenuIcon size={18} />}
+          </button>
+        </div>
+
+        {menuOpen && (
+          <div className="mobile-sheet">
+            <div className="mobile-sheet-head">
+              <strong>Solar Energy · ML Forecast</strong>
+              <button
+                type="button"
+                className="mobile-menu"
+                aria-label="ปิดเมนู"
+                onClick={() => setMenuOpen(false)}
+              >
+                <CloseIcon size={18} />
+              </button>
+            </div>
+            <NavList activeTab={activeTab} onSelect={selectTab} />
+            <StatusLine health={health} />
+          </div>
+        )}
 
         {isPreview && <PreviewBanner />}
 
-        <main className="main">
-          {activeTab === 'dashboard' && <Dashboard preview={isPreview} />}
-          {activeTab === 'history' && <History />}
-          {activeTab === 'evaluation' && <ModelEvaluation />}
+        <main className="main" id="main-content">
+          <Suspense fallback={<p className="state-loading" role="status">กำลังโหลดหน้า…</p>}>
+            {activeTab === 'dashboard' && (
+              <Dashboard preview={isPreview} onOpenHistory={() => selectTab('history')} />
+            )}
+            {activeTab === 'history' && <History />}
+            {activeTab === 'evaluation' && <ModelEvaluation />}
+          </Suspense>
         </main>
       </div>
     </div>

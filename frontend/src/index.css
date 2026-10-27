@@ -1,46 +1,98 @@
-/* Solar Energy · ML Forecast — light theme ตามดีไซน์ Figma (sidebar + topbar + cards) */
+/* Solar Energy · ML Forecast — app-screen style "achromatic-ledger" (tasteskill v2)
+   chrome ไร้สี · หมึกเป็นหลัก · สีเดียวคือสีแดด (accent) ลงบน data หลักเท่านั้น
+   พื้นผิวแบน แยกด้วยเส้น 1px / ขั้นโทน ไม่มีเงา · radius คู่ตึง (8/6) */
 
 * {
   box-sizing: border-box;
 }
 
 :root {
-  --bg: #f4f6f8;
+  --ground: #f8f8f8;
   --surface: #ffffff;
-  --border: #e4e7eb;
-  --ink: #1f2933;
-  --ink-2: #52606d;
-  --ink-3: #7b8794;
-  --primary: #2a78d6;
-  --accent-warm: #eb6834;
-  --warn-bg: #fff7e8;
-  --warn-border: #f0dcbb;
-  --ok: #1b8a5a;
-  --danger: #b02a2a;
+  --raised: #f1f1f1;
+  --active: #ececec; /* nav pill / selected row */
+  --border: #e6e6e6;
+  --rule: #f0f0f0;
+  --control: #d4d4d4;
+  --grid: #e5e5e5;
+  --text: #141414;
+  --muted: #6b6b6b;
+  --accent: #c2410c; /* สีแดด — เส้นกราฟกำลังผลิต (data หลัก) ไม่ลงบน chrome */
+  --positive: #2e7d32;
+  --negative: #c4242a;
+  --warning: #92400e;
+  --pill-positive-bg: #dcfae5;
+  --pill-positive-ink: #04250e;
+  --pill-negative-bg: #ffedea;
+  --pill-negative-ink: #831c1e;
+  --pill-warning-bg: #fffbeb;
+  --pill-warning-ink: #92400e;
+  --pill-warning-border: #fde68a;
+  --radius-card: 8px;
+  --radius-control: 6px;
+  --gap: 12px;
+  --card-pad: 20px;
+  --pad: 32px;
 }
 
 body {
   margin: 0;
   font-family: 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
-  background: var(--bg);
-  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  background: var(--ground);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- Layout: sidebar + main ---------- */
+button,
+input,
+select {
+  font: inherit;
+}
+
+::selection {
+  background: rgba(20, 20, 20, 0.1);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--control);
+  border-radius: 999px;
+  border: 3px solid var(--ground);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Layout: open plane — sidebar บนพื้นเดียวกับหน้า คั่นเส้นผม 1px ---------- */
 .layout {
   display: flex;
   min-height: 100vh;
 }
 
 .sidebar {
-  width: 224px;
+  width: 232px;
   flex-shrink: 0;
-  background: var(--surface);
   border-right: 1px solid var(--border);
-  padding: 20px 16px;
+  padding: 24px 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   position: sticky;
   top: 0;
   height: 100vh;
@@ -50,46 +102,47 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 0 8px;
 }
 
 .brand-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #f7b733, #eb6834);
-  color: #fff;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--accent); /* ตราสินค้า: ดวงอาทิตย์ในสีแดด — ที่เดียวนอกกราฟที่มีสี */
+  background: var(--raised);
   display: grid;
   place-items: center;
-  font-size: 1.1rem;
+  flex-shrink: 0;
 }
 
 .brand-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .brand-text strong {
   font-size: 0.95rem;
+  font-weight: 600;
 }
 
 .brand-text small {
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  color: var(--ink-3);
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 .sidebar-label {
-  margin: 8px 0 0;
-  font-size: 0.75rem;
-  color: var(--ink-3);
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
   padding-left: 8px;
 }
 
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .nav-item {
@@ -97,37 +150,38 @@ body {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 12px;
+  min-height: 34px;
+  padding: 6px 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: 6px;
   background: none;
-  color: var(--ink-2);
-  font-size: 0.92rem;
+  color: var(--muted);
+  font-size: 0.9rem;
   cursor: pointer;
   text-align: left;
 }
 
 .nav-item:hover {
-  background: #f1f4f7;
+  background: var(--raised);
 }
 
 .nav-item.active {
-  background: var(--ink);
-  color: #fff;
+  background: var(--active); /* pill เทากลาง — ป้ายชื่อคงสีเดิม */
+  color: var(--text);
 }
 
 .nav-icon {
-  font-size: 1rem;
-  width: 20px;
-  text-align: center;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
 }
 
 .sidebar-status {
   margin-top: auto;
+  padding: 12px 8px 0;
   border-top: 1px solid var(--border);
-  padding: 14px 8px 0;
   font-size: 0.8rem;
-  color: var(--ink-2);
+  color: var(--muted);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -137,34 +191,31 @@ body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #cbd2d9;
+  background: var(--control);
   flex-shrink: 0;
 }
 
-.status-ok .status-dot { background: var(--ok); }
-.status-degraded .status-dot { background: #d97706; }
-.status-down .status-dot { background: var(--danger); }
-.status-down { color: var(--danger); }
+.status-ok .status-dot { background: var(--positive); }
+.status-degraded .status-dot { background: var(--warning); }
+.status-down .status-dot { background: var(--negative); }
 
 .main-wrap {
   flex: 1;
   min-width: 0;
 }
 
-.topbar {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 14px 28px;
-  font-size: 0.82rem;
-  color: var(--ink-2);
-  position: sticky;
-  top: 0;
-  z-index: 10;
+.main {
+  padding: 32px var(--pad) 48px;
+  max-width: 1220px;
 }
 
-.main {
-  padding: 28px;
-  max-width: 1180px;
+/* ---------- แถบบนมือถือ (sidebar พับเข้าแถบ 48px + ชีตเมนูเต็มจอ) ---------- */
+.mobile-bar {
+  display: none;
+}
+
+.mobile-sheet {
+  display: none;
 }
 
 /* ---------- Page header ---------- */
@@ -179,27 +230,28 @@ body {
 
 .page-header h1 {
   margin: 0 0 4px;
-  font-size: 1.7rem;
+  font-size: 1.5rem; /* 24px — ชื่อหน้าแบบนาม ไม่ใช่ hero */
+  font-weight: 700;
 }
 
 .page-header .page-sub {
   margin: 0;
-  color: var(--ink-2);
-  font-size: 0.95rem;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .page-header-meta {
   font-size: 0.8rem;
-  color: var(--ink-3);
+  color: var(--muted);
   white-space: nowrap;
 }
 
-/* ---------- Cards ---------- */
+/* ---------- Cards: ขาว ขอบ 1px มุม 8 ไม่มีเงา ---------- */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
+  border-radius: var(--radius-card);
+  padding: var(--card-pad);
 }
 
 .card-header {
@@ -212,24 +264,31 @@ body {
 
 .card-header h2 {
   margin: 0 0 2px;
-  font-size: 1.05rem;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .card-header .card-sub {
   margin: 0;
-  font-size: 0.82rem;
-  color: var(--ink-3);
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
 .badge {
-  display: inline-block;
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: #f6f7f9;
-  font-size: 0.72rem;
-  color: var(--ink-2);
+  background: var(--raised);
+  font-size: 0.75rem;
+  color: var(--muted);
   white-space: nowrap;
+  flex: none;
+}
+
+.badge-success {
+  background: var(--pill-positive-bg);
+  color: var(--pill-positive-ink);
 }
 
 /* ---------- Filter bar (Dashboard) ---------- */
@@ -238,16 +297,15 @@ body {
   gap: 14px;
   flex-wrap: wrap;
   align-items: flex-end;
-  box-shadow: 0 1px 3px rgba(31, 41, 51, 0.06);
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 0.82rem;
-  color: var(--ink-2);
+  font-size: 0.8rem;
+  color: var(--muted);
   flex: 1;
   min-width: 150px;
 }
@@ -255,66 +313,104 @@ body {
 .field-control {
   display: flex;
   align-items: center;
-  border: 1px solid #cbd2d9;
-  border-radius: 8px;
-  background: #fff;
+  min-height: 36px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
   overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.field-control:hover {
+  border-color: #b9b9b9;
 }
 
 .field-control select,
 .field-control input {
   border: none;
   outline: none;
-  padding: 10px 12px;
-  font-size: 0.92rem;
+  padding: 8px 12px;
+  font-size: 0.9rem;
   flex: 1;
   min-width: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--text);
+}
+
+.field-control select {
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 .field-control .field-suffix {
-  padding: 0 12px;
-  font-size: 0.8rem;
-  color: var(--ink-3);
-  border-left: 1px solid var(--border);
+  padding: 0 10px;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
 }
 
 .field-control:focus-within {
-  border-color: var(--primary);
+  border-color: var(--text);
 }
 
 .button-primary {
-  padding: 11px 20px;
-  background: var(--ink);
+  min-height: 36px;
+  padding: 8px 18px;
+  background: var(--text);
   color: #fff;
   border: none;
-  border-radius: 8px;
-  font-weight: 600;
+  border-radius: var(--radius-control);
+  font-weight: 500;
   font-size: 0.9rem;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.button-primary:hover { background: #323d47; }
+.button-primary:hover:not(:disabled) {
+  background: #000;
+}
+
+.button-primary:active:not(:disabled) {
+  background: #2e2e2e;
+}
 
 .button-primary:disabled {
-  opacity: 0.55;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-/* ---------- Meta strip ---------- */
+.button-secondary {
+  min-height: 32px;
+  padding: 6px 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.button-secondary:hover:not(:disabled) {
+  border-color: var(--text);
+}
+
+.button-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- Meta strip: card เดียวแบ่งด้วยเส้น 1px ---------- */
 .meta-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   padding: 0;
-  margin-bottom: 14px;
+  margin-bottom: var(--gap);
   overflow: hidden;
 }
 
 .meta-strip .meta-cell {
   padding: 12px 18px;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--rule);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -323,85 +419,103 @@ body {
 .meta-strip .meta-cell:last-child { border-right: none; }
 
 .meta-strip small {
-  font-size: 0.72rem;
-  color: var(--ink-3);
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 .meta-strip strong {
   font-size: 0.88rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Grids ---------- */
-.grid-chart-side {
+/* ---------- Grids: คอลัมน์หลัก + rail 384px (blueprint overview) ---------- */
+.results-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr);
-  gap: 14px;
-  margin-bottom: 14px;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) 384px;
+  gap: 16px;
+  align-items: start;
 }
 
-.grid-two {
+.results-main,
+.results-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---------- หน้าว่าง: กรอบคงอยู่ + รายการอ้างอิงจริงด้านขวา ---------- */
+.empty-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
-  gap: 14px;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) 384px;
+  gap: 16px;
+  align-items: start;
+}
+
+.empty-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.empty-main .state-empty {
+  margin: 0;
 }
 
 /* ---------- Side card: อ่านค่าพยากรณ์ ---------- */
 .side-label {
-  margin: 10px 0 0;
-  font-size: 0.85rem;
-  color: var(--ink-2);
+  margin: 0 0 2px;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
 .big-stat {
-  font-size: 2.6rem;
-  font-weight: 700;
-  line-height: 1.1;
+  font-size: 1.875rem; /* 30px — ตัวเลขคำตอบของหน้า นำสายตา */
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .big-stat .unit {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--ink-3);
-  margin-left: 6px;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 4px;
 }
 
 .side-note {
-  margin: 4px 0 14px;
-  font-size: 0.8rem;
-  color: var(--ink-3);
+  margin: 2px 0 12px;
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 .kv-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid var(--border);
-  padding: 10px 0;
-  font-size: 0.85rem;
-  color: var(--ink-2);
+  gap: 12px;
+  border-top: 1px solid var(--rule);
+  padding: 9px 0;
+  font-size: 0.83rem;
+  color: var(--muted);
 }
 
 .kv-row strong {
-  color: var(--ink);
-  font-size: 0.95rem;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .recommend-box {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  border-radius: 10px;
+  border: 1px solid var(--pill-warning-border);
+  background: var(--pill-warning-bg);
+  border-radius: var(--radius-card);
   padding: 12px 14px;
-  margin-top: 14px;
-}
-
-.recommend-box .rec-icon {
-  font-size: 1.3rem;
-  line-height: 1;
+  margin-top: 12px;
 }
 
 .recommend-box strong {
@@ -410,16 +524,15 @@ body {
 }
 
 .recommend-box small {
-  color: var(--ink-3);
-  font-size: 0.75rem;
+  color: var(--pill-warning-ink);
+  font-size: 0.78rem;
 }
 
 /* ---------- พลังงานรายวัน ---------- */
 .energy-today-tomorrow {
   display: flex;
-  gap: 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
   margin: 12px 0;
 }
 
@@ -429,54 +542,115 @@ body {
 }
 
 .energy-cell + .energy-cell {
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--rule);
 }
 
 .energy-cell strong {
-  font-size: 1.15rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .energy-cell small {
   display: block;
-  color: var(--ink-3);
-  font-size: 0.78rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- About / disclaimer ---------- */
 .about-list {
   margin: 10px 0 0;
   padding: 0 0 0 18px;
-  color: var(--ink-2);
-  font-size: 0.85rem;
+  color: var(--muted);
+  font-size: 0.83rem;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
 .disclaimer {
-  font-size: 0.82rem;
-  color: var(--ink-3);
+  font-size: 0.8rem;
+  color: var(--muted);
   margin: 0 0 8px;
 }
 
-/* ---------- States ---------- */
-.state-empty,
-.state-loading {
-  color: var(--ink-2);
-  padding: 18px;
+/* ---------- States: กรอบคงอยู่ ประโยคเดียว ไม่มีรูป ---------- */
+.state-empty {
+  color: var(--muted);
+  padding: 16px;
   background: var(--surface);
-  border: 1px dashed #cbd2d9;
-  border-radius: 12px;
-  margin: 12px 0;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-card);
+  margin: 0;
+}
+
+.state-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  padding: 14px 16px;
+  margin: 0;
+}
+
+.state-loading::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid var(--control);
+  border-top-color: var(--text);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .state-error {
-  color: var(--danger);
-  padding: 14px 18px;
-  background: #fdf0f0;
-  border: 1px solid #f0c4c4;
-  border-radius: 10px;
-  font-size: 0.9rem;
+  color: var(--pill-negative-ink);
+  padding: 12px 16px;
+  background: var(--pill-negative-bg);
+  border: 1px solid #f2cfcf;
+  border-radius: var(--radius-card);
+  font-size: 0.85rem;
+  margin: 0 0 12px;
+}
+
+/* ---------- รอบพยากรณ์ล่าสุด (rail ของหน้าว่าง — ข้อมูลจริงจาก API) ---------- */
+.recent-runs .card-header {
+  margin-bottom: 4px;
+}
+
+.recent-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 45px;
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 0.83rem;
+}
+
+.recent-row strong {
+  font-weight: 500;
+}
+
+.recent-row .recent-meta {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.recent-more {
+  margin-top: 12px;
+  width: 100%;
 }
 
 /* ---------- History ---------- */
@@ -484,13 +658,13 @@ body {
   display: flex;
   gap: 14px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: var(--gap);
 }
 
 .history-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr);
-  gap: 14px;
+  gap: var(--gap);
   align-items: start;
 }
 
@@ -502,53 +676,54 @@ body {
 .history-table th,
 .history-table td {
   padding: 11px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--rule);
   text-align: left;
   font-size: 0.86rem;
 }
 
+.history-table th:nth-child(3),
+.history-table td:nth-child(3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .history-table thead th {
-  color: var(--ink-3);
+  color: var(--muted);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 400;
+  border-bottom: none;
 }
 
 .history-table tbody tr {
   cursor: pointer;
 }
 
-.history-table tbody tr:hover {
-  background: #f6f8fa;
+.history-table tbody tr.row-selected td,
+.history-table tbody tr[aria-current='true'] td {
+  background: var(--active);
 }
 
-.history-table tr.row-selected td {
-  background: #eef4fc;
-}
-
-.badge-success {
-  background: #e7f5ee;
-  border-color: #bfe4d2;
-  color: var(--ok);
+.history-table tbody tr:focus-visible {
+  outline-offset: -2px;
 }
 
 /* ---------- Detail aside ---------- */
 .detail-title {
   margin: 0 0 2px;
   font-size: 1rem;
+  font-weight: 600;
 }
 
 .detail-sub {
   margin: 0 0 10px;
   font-size: 0.8rem;
-  color: var(--ink-3);
+  color: var(--muted);
 }
 
 .detail-note {
-  background: #f6f7f9;
-  border-radius: 8px;
+  background: var(--raised);
+  border-radius: var(--radius-control);
   padding: 10px 12px;
-  font-size: 0.78rem;
-  color: var(--ink-2);
   margin-top: 12px;
 }
 
@@ -560,49 +735,36 @@ body {
   margin-top: 12px;
 }
 
-.pagination button {
-  padding: 7px 14px;
-  border: 1px solid #cbd2d9;
-  background: #fff;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 0.85rem;
-}
-
-.pagination button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .pagination-info {
-  font-size: 0.85rem;
-  color: var(--ink-2);
+  font-size: 0.83rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Model Evaluation ---------- */
 .intro-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 14px;
+  gap: var(--gap);
   margin-bottom: 18px;
 }
 
 .intro-grid p {
   margin: 4px 0 0;
-  color: var(--ink-2);
-  font-size: 0.88rem;
+  color: var(--muted);
+  font-size: 0.86rem;
 }
 
 .eval-section-title {
   margin: 22px 0 10px;
-  font-size: 0.95rem;
-  color: var(--ink-2);
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .eval-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr);
-  gap: 14px;
+  gap: var(--gap);
   margin-bottom: 18px;
   align-items: start;
 }
@@ -616,29 +778,38 @@ body {
 .metrics-table th,
 .metrics-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--rule);
   text-align: left;
   font-size: 0.86rem;
 }
 
+.metrics-table th:not(:first-child),
+.metrics-table td:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .metrics-table thead th {
-  color: var(--ink-3);
+  color: var(--muted);
   font-size: 0.75rem;
+  font-weight: 400;
+  border-bottom: none;
 }
 
 .info-kv {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--rule);
   padding: 10px 0;
 }
 
 .info-kv strong {
   display: block;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
+  font-weight: 500;
 }
 
 .info-kv span {
   font-size: 0.78rem;
-  color: var(--ink-3);
+  color: var(--muted);
 }
 
 /* ---------- Charts / misc ---------- */
@@ -646,61 +817,195 @@ body {
   margin-top: 8px;
 }
 
+/* recharts วัดความกว้างข้อความด้วย span ซ่อนนอกจอ (top:-20000px, aria-hidden)
+   แต่วาง left:0 ไว้ — ย้ายออกจากขอบซ้ายจอ ไม่ให้ถูกนับเป็นข้อความชิดขอบ
+   (การวัดขนาดไม่ขึ้นกับตำแหน่ง จึงไม่กระทบการคำนวณกราฟ) */
+#recharts_measurement_span {
+  left: -9999px !important;
+}
+
 .chart-placeholder {
-  background: #fafbfc;
-  border: 1px dashed #cbd2d9;
-  border-radius: 10px;
-  padding: 28px;
+  background: var(--raised);
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-card);
+  padding: 24px;
   text-align: center;
-  color: var(--ink-3);
-  font-size: 0.85rem;
+  color: var(--muted);
+  font-size: 0.83rem;
   margin-top: 8px;
 }
 
 .meta {
-  font-size: 0.8rem;
-  color: var(--ink-3);
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
-.link-button {
-  border: none;
-  background: none;
-  color: var(--primary);
-  cursor: pointer;
+/* ---------- แบนเนอร์โหมดตัวอย่าง UI (?preview=1) ---------- */
+.preview-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--pill-warning-bg);
+  border-bottom: 1px solid var(--pill-warning-border);
+  color: var(--pill-warning-ink);
+  padding: 10px var(--pad);
+  font-size: 0.85rem;
+}
+
+.preview-banner svg {
+  flex-shrink: 0;
+}
+
+/* ---------- Motion: ตอบ action เท่านั้น (ผลพยากรณ์มาถึงหลังกดปุ่ม) ---------- */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.results-flow {
+  animation: rise-in 0.24s ease-out both;
+}
+
+/* ---------- A11y helpers ---------- */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 12px;
+  z-index: 100;
+  background: var(--text);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: var(--radius-control);
+  font-weight: 500;
+}
+
+.skip-link:focus-visible {
+  left: 12px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   padding: 0;
-  font-size: 0.86rem;
-  text-decoration: underline;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-/* ---------- Responsive: มือถือ/iPad ---------- */
+/* ---------- Responsive: iPad ---------- */
 @media (max-width: 960px) {
-  .grid-chart-side,
-  .grid-two,
+  .results-grid,
   .history-layout,
-  .eval-layout {
+  .eval-layout,
+  .empty-layout {
     grid-template-columns: 1fr;
   }
 }
 
+/* ---------- Responsive: มือถือ — sidebar พับเป็นแถบ 48px + ชีตเต็มจอ ---------- */
 @media (max-width: 720px) {
-  .layout { flex-direction: column; }
-
   .sidebar {
-    width: 100%;
-    height: auto;
-    position: static;
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
+    display: none;
   }
 
-  .sidebar-nav { flex-direction: row; flex-wrap: wrap; }
-  .sidebar-status { margin-top: 0; margin-left: auto; border-top: none; padding-top: 0; }
-  .sidebar-label { display: none; }
+  .mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 48px;
+    padding: 0 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
 
-  .main { padding: 16px; }
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .mobile-brand .brand-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .mobile-menu {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--control);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .mobile-sheet {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--surface);
+    padding: 16px;
+  }
+
+  .mobile-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .mobile-sheet .nav-item {
+    min-height: 44px;
+    font-size: 0.95rem;
+  }
+
+  .mobile-sheet .sidebar-status {
+    margin-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+
+  .main {
+    padding: 20px 16px 40px;
+  }
+
+  .page-header h1 {
+    font-size: 1.25rem;
+  }
+
+  .filter-bar .field {
+    min-width: 100%;
+  }
+
+  .button-primary {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .field-control {
+    min-height: 44px;
+  }
+
+  .pagination button {
+    min-height: 44px;
+  }
 
   .history-table {
     display: block;
@@ -709,11 +1014,17 @@ body {
   }
 }
 
-/* แบนเนอร์โหมดตัวอย่าง UI (?preview=1) */
-.preview-banner {
-  background: #fff7e8;
-  border-bottom: 1px solid #f0dcbb;
-  color: #92400e;
-  padding: 10px 28px;
-  font-size: 0.85rem;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .state-loading::before {
+    animation: none;
+  }
 }
