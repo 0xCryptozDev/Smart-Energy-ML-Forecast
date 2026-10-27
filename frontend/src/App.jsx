@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { getHealth } from './services/api.js'
 import PreviewBanner from './preview/PreviewBanner.jsx'
 import {
@@ -65,6 +65,22 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard')
   const [menuOpen, setMenuOpen] = useState(false)
   const [health, setHealth] = useState('checking')
+  const sheetCloseRef = useRef(null)
+  const menuButtonRef = useRef(null)
+
+  // ชีตเปิด: โฟกัสเข้าปุ่มปิด + Escape ปิดแล้วส่งโฟกัสกลับปุ่มเมนู
+  useEffect(() => {
+    if (!menuOpen) return
+    sheetCloseRef.current?.focus()
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        menuButtonRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   // สถานะจาก GET /health จริง — ไม่อ้างว่าพร้อมใช้งานเองโดยไม่ตรวจ
   useEffect(() => {
@@ -107,6 +123,7 @@ export default function App() {
           </span>
           <button
             type="button"
+            ref={menuButtonRef}
             className="mobile-menu"
             aria-expanded={menuOpen}
             aria-label={menuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
@@ -122,6 +139,7 @@ export default function App() {
               <strong>Solar Energy · ML Forecast</strong>
               <button
                 type="button"
+                ref={sheetCloseRef}
                 className="mobile-menu"
                 aria-label="ปิดเมนู"
                 onClick={() => setMenuOpen(false)}

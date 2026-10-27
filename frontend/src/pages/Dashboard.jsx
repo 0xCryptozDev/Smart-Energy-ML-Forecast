@@ -128,14 +128,15 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
       // ผลใหม่จากปุ่มเท่านั้นที่ "มาถึง" ด้วยโมชัน — เปิดหน้า/สลับแท็บไม่ฉาก
       setFreshId(result.forecast_id)
     } catch (err) {
-      setForecast(null)
+      // คงผลรอบเดิมไว้บนจอ — error แสดงด้านบนชัดเจนว่า "รอบใหม่พลาด"
+      // ไม่ลบข้อมูลเดิมที่ผู้ใช้ยังอ้างอิงอยู่ (app-screens §11)
       setForecastError(err.message)
     } finally {
       setLoading(false)
     }
   }
 
-  const hasResult = forecast !== null && !forecastError
+  const hasResult = forecast !== null
   const hourly = hasResult ? (forecast.hourly ?? []) : []
   const daily = hasResult ? (forecast.daily ?? []) : []
 
