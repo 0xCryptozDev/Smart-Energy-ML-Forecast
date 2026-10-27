@@ -7,15 +7,17 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { CHART_COLORS, TOOLTIP_PROPS } from './chartTheme.js'
+import { CHART_COLORS, TOOLTIP_PROPS, usePrefersReducedMotion } from './chartTheme.js'
 
 /**
  * กราฟแท่งพลังงานรวมรายวัน (kWh) — ใช้ค่าจากโมเดลพยากรณ์รายวันโดยตรง
  * (Project.md §6.4: ค่า kWh มาจากโมเดลรายวัน ไม่ใช่ผลรวมจากกราฟรายชั่วโมง)
  * แท่งสีหมึก มุมเกือบฉาก — สี accent เก็บไว้ให้เส้นรายชั่วโมง (data หลักของหน้า)
+ * animate=true เฉพาะผลใหม่จากการกดปุ่ม (แท่งโผล่ตามเส้นรายชั่วโมง)
  * props.data: [{ date: 'YYYY-MM-DD', energy_kwh: number }]
  */
-export default function DailyChart({ data = [] }) {
+export default function DailyChart({ data = [], animate = false }) {
+  const reducedMotion = usePrefersReducedMotion()
   if (!Array.isArray(data) || data.length === 0) {
     return <p className="state-empty">ยังไม่มีข้อมูลพลังงานรายวันจาก API</p>
   }
@@ -52,7 +54,10 @@ export default function DailyChart({ data = [] }) {
             fill={CHART_COLORS.bar}
             radius={[3, 3, 0, 0]}
             maxBarSize={48}
-            isAnimationActive={false}
+            isAnimationActive={animate && !reducedMotion}
+            animationBegin={250}
+            animationDuration={600}
+            animationEasing="ease-out"
           />
         </BarChart>
       </ResponsiveContainer>

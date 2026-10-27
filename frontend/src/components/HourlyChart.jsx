@@ -8,14 +8,16 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { CHART_COLORS, TOOLTIP_PROPS } from './chartTheme.js'
+import { CHART_COLORS, TOOLTIP_PROPS, usePrefersReducedMotion } from './chartTheme.js'
 
 /**
  * กราฟกำลังผลิตรายชั่วโมง (kW) จากผลโมเดล ML รายชั่วโมงเอง
  * เส้น 2px ชิ้นตรง (ไม่ดัดโค้ง — ไม่แต่งค่าระหว่างชั่วโมง) พื้นที่โปร่งจางเบา ๆ
+ * animate=true เฉพาะเมื่อผลใหม่มาจากการกดปุ่ม (focal: เส้นวาดตัวเอง 700ms)
  * props.data: [{ time: ISO string, power_kw: number }]
  */
-export default function HourlyChart({ data = [] }) {
+export default function HourlyChart({ data = [], animate = false }) {
+  const reducedMotion = usePrefersReducedMotion()
   if (!Array.isArray(data) || data.length === 0) {
     return <p className="state-empty">ยังไม่มีข้อมูลกำลังผลิตรายชั่วโมงจาก API</p>
   }
@@ -85,7 +87,9 @@ export default function HourlyChart({ data = [] }) {
             fillOpacity={0.07}
             dot={false}
             activeDot={{ r: 3.5, strokeWidth: 2, stroke: '#fff' }}
-            isAnimationActive={false}
+            isAnimationActive={animate && !reducedMotion}
+            animationDuration={700}
+            animationEasing="ease-out"
           />
           {peak &&
             points.filter((p) => p.label === peak.label).length === 1 && (

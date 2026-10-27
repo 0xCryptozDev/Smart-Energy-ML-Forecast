@@ -271,7 +271,7 @@ export default function History() {
                 )}
 
                 {detail && (
-                  <>
+                  <div className="fade-swap" key={String(selectedId)}>
                     <div className="kv-row">
                       <span>จังหวัด</span>
                       <strong>{detail.province ?? '-'}</strong>
@@ -309,7 +309,7 @@ export default function History() {
                     <HourlyChart data={detail.hourly ?? []} />
                     <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>พลังงานรายวัน</h3>
                     <DailyChart data={detail.daily ?? []} />
-                  </>
+                  </div>
                 )}
               </>
             )}

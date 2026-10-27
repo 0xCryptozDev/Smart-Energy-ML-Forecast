@@ -36,8 +36,10 @@
   --card-pad: 20px;
   --pad: 32px;
 
-  /* motion tokens (references/motion.md) — ฟีดแบ็กเท่านั้นบน app screen */
+  /* motion tokens (references/motion.md) — ฟีดแบ็กเท่านั้นบน app screen
+     --ease-expo สงวนให้ focal entrance เดียวของระบบ: ผลพยากรณ์มาถึง */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --t-press: 140ms;
   --t-hover: 180ms;
   --t-ui: 240ms;
@@ -958,6 +960,22 @@ select {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* ความต่อเนื่อง: แผงรายละเอียด History เปลี่ยนเนื้อหาตามแถวที่เลือก */
+@keyframes fade-swap {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fade-swap {
+    animation: fade-swap var(--t-hover) ease-out;
   }
 }
 

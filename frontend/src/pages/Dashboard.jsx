@@ -5,6 +5,7 @@ import DailyChart from '../components/DailyChart.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
 import { Skeleton } from '../components/Skeleton.jsx'
 import { normalizeRecommendations } from '../utils/recommendedHours.js'
+import { useCountUp } from '../utils/useCountUp.js'
 import { ChevronDownIcon } from '../components/Icons.jsx'
 import { SAMPLE_FORECAST } from '../preview/sampleForecast.js'
 
@@ -76,6 +77,8 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
   const [forecast, setForecast] = useState(preview ? SAMPLE_FORECAST : null)
   const [loading, setLoading] = useState(false)
   const [forecastError, setForecastError] = useState(null)
+  // forecast_id ของรอบที่เพิ่งกดพยากรณ์ — ใช้เลือกว่าครั้งนี้ "มาถึง" ด้วยโมชันหรือไม่
+  const [freshId, setFreshId] = useState(null)
 
   // โหลดรายชื่อจังหวัดจาก GET /api/v1/locations
   useEffect(() => {
@@ -122,6 +125,8 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
         forecast_days: forecastDays,
       })
       setForecast(result)
+      // ผลใหม่จากปุ่มเท่านั้นที่ "มาถึง" ด้วยโมชัน — เปิดหน้า/สลับแท็บไม่ฉาก
+      setFreshId(result.forecast_id)
     } catch (err) {
       setForecast(null)
       setForecastError(err.message)
@@ -165,6 +170,11 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
     ? normalizeRecommendations(forecast.recommended_hours)[0] ?? null
     : null
   const tomorrowEnergy = daily[1] ?? null
+
+  // รอบนี้ "มาถึง" จากการกดพยากรณ์พอดี — กราฟวาดตัวเอง + peak นับขึ้นหนึ่งครั้ง
+  const isFresh =
+    hasResult && forecast?.forecast_id != null && String(forecast.forecast_id) === String(freshId)
+  const displayedPeak = useCountUp(peakPoint ? peakPoint.power_kw : 0, isFresh)
 
   return (
     <>
@@ -369,7 +379,7 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                   </div>
                   <span className="badge">{forecastDays} วัน</span>
                 </div>
-                <HourlyChart data={hourly} />
+                <HourlyChart data={hourly} animate={isFresh} />
               </article>
 
               <article className="card">
@@ -395,7 +405,7 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                         </div>
                       )}
                     </div>
-                    <DailyChart data={daily} />
+                    <DailyChart data={daily} animate={isFresh} />
                   </>
                 ) : (
                   <p className="state-empty">ยังไม่มีข้อมูลพลังงานรายวันจาก API</p>
@@ -414,8 +424,13 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
 
                 <p className="side-label">กำลังผลิตสูงสุดวันนี้</p>
                 <div className="big-stat">
-                  {peakPoint ? formatKw(peakPoint.power_kw) : '-'}
-                  <span className="unit">kW</span>
+                  <span className="sr-only">
+                    {peakPoint ? `${formatKw(peakPoint.power_kw)} kW` : '-'}
+                  </span>
+                  <span aria-hidden="true">
+                    {peakPoint ? formatKw(displayedPeak) : '-'}
+                    <span className="unit">kW</span>
+                  </span>
                 </div>
                 <p className="side-note">กำลังผลิต ณ ชั่วโมงที่คาดว่าสูงสุด</p>
 
