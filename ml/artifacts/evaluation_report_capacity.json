@@ -1,0 +1,56 @@
+{
+  "task": "hourly_power_kw_capacity_feature",
+  "model_version": "xgboost-cap-v1",
+  "selected_model": "xgboost",
+  "validation_mae": {
+    "random_forest": 4.35,
+    "xgboost": 4.33
+  },
+  "baseline_val_mae_kw": 17.47,
+  "features": [
+    "ghi_wm2",
+    "temperature_2m_c",
+    "relative_humidity_pct",
+    "wind_speed_kmh",
+    "cloud_cover_pct",
+    "capacity_kwp",
+    "hour_sin",
+    "hour_cos",
+    "day_sin",
+    "day_cos"
+  ],
+  "holdout_sites": [],
+  "results": {
+    "random_forest": {
+      "test_all": {
+        "mae_kw": 4.95,
+        "rmse_kw": 6.94,
+        "r2": 0.7637,
+        "nmae": 0.332
+      },
+      "test_all_site_25": {
+        "mae_kw": 4.95,
+        "rmse_kw": 6.94,
+        "r2": 0.7637,
+        "nmae": 0.332,
+        "nmae_per_kwp": 0.01289
+      }
+    },
+    "xgboost": {
+      "test_all": {
+        "mae_kw": 5.29,
+        "rmse_kw": 7.38,
+        "r2": 0.7327,
+        "nmae": 0.3545
+      },
+      "test_all_site_25": {
+        "mae_kw": 5.29,
+        "rmse_kw": 7.38,
+        "r2": 0.7327,
+        "nmae": 0.3545,
+        "nmae_per_kwp": 0.01377
+      }
+    }
+  },
+  "generated_at": "2026-11-06T14:57:23.322624+00:00"
+}

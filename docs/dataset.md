@@ -5,6 +5,27 @@
 
 ## แหล่งข้อมูล
 
+## 7. UNISOLAR — ชุดข้อมูลเฟสใหม่ (capacity เป็น feature จริง)
+
+> เพิ่ม 2026-11-06 ตามแผน `docs/next-phase.md` · ผู้ทำ: ฆนาการ (A) · **สถานะ: pipeline พร้อม — รอดาวน์โหลดชุดเต็มจาก Kaggle**
+
+- **คืออะไร:** 42 ระบบ PV ใน 5 วิทยาเขตของ La Trobe University, **ออสเตรเลีย** · generation 15-min (ม.ค. 2020–เม.ย. 2022) + GHI รายชั่วโมง + weather 15-min + **metadata kWp รายระบบ (มีจริง 25/42 ระบบ, ช่วง 21.4–539.8 kWp)**
+- **สิทธิ์:** CC BY-NC-SA 4.0 (Kaggle page) — ใช้เพื่อการศึกษาได้ ต้องอ้างอิงแหล่ง · ไม่ใช่ไทย → คง disclaimer §6.3
+- **ตรวจจากตัวอย่างจริง** (github.com/CDAC-lab/UNISOLAR): โครงสร้าง 5 CSV ตรงตามนี้ —
+
+| ไฟล์ | เนื้อหา | หมายเหตุ |
+|---|---|---|
+| `Solar_Site_Details.csv` | kWp, แผง, inverter, พิกัด lat/lon ต่อ site | kWp ว่าง 17/42 ระบบ — ใช้เฉพาะ 25 ระบบที่มี |
+| `Solar_Generation_sub.csv` | generation 15-min ต่อ site (kW) | มีค่าว่าง/หลุดช่วง — dropna ตอนเตรียม |
+| `Weather_data_sub.csv` | temp/RH/wind 15-min ต่อ campus | ระดับ campus (สถานีใกล้สุด) ไม่ใช่ต่อ site |
+| `Solar_Irradiance.csv` | GHI (W/m²) + CloudOpacity รายชั่วโมง ต่อ campus | **Timestamp เป็น UTC** — ต้องแปลง (offset 10 ชม. คงที่, ไม่จัดการ DST) |
+| `Monthly_Summary_Solar.csv` | สรุปรายเดือน | ไม่ใช้ฝึก |
+
+- **สคริปต์:** `ml/scripts/prepare_unisolar.py` (join ทุกอย่างรายชั่วโมงระดับ site + `capacity_kwp` เป็น feature) → `train_hourly_capacity.py` (RF/XGB, มี `capacity_kwp` ใน schema, holdout ระดับ site, MAE แยกระบบ + normalized per kWp)
+- **ผลทดสอบ pipeline บนตัวอย่าง** (1 site, 384.1 kWp, 1 ปี — พิสูจน์ว่าโค้ดรันจริง **ยังไม่ใช่โมเดลจริง**): XGB val MAE 4.3 kW เทียบ baseline 17.5 kW · artifact `hourly_capacity_model.joblib` (suffix `cap-v1`) ถูกเขียนด้วยข้อมูลตัวอย่าง — **ต้องฝึกใหม่ด้วยชุดเต็มก่อนใช้ใน API**
+- **สิ่งที่ต้องการต่อ:** บัญชี Kaggle ฟรี + `kaggle.json` เพื่อดาวน์โหลดชุดเต็ม (`kaggle datasets download -d cdaclab/unisolar`) แล้วรันสคริปต์ 2 ตัวนี้ซ้ำ — ชุดเต็มมีหลายขนาดระบบ จึงฝึก capacity-as-feature ได้จริงตาม §6.3
+
+
 - ดาวน์โหลดเองจาก: https://www.kaggle.com/datasets/anikannal/solar-power-generation-data ไปไว้ที่ `data/raw/kaggle/` (ดู `data/README.md`) — **ครบแล้ว ณ ตอนนี้** อยู่ที่ `data/raw/Solar_Power_Generation_Data/`
 - โรงไฟฟ้าโซลาร์ 2 แห่งในอินเดีย — generation data + weather sensor data
 - ช่วงข้อมูลทั้ง 4 ไฟล์: **2020-05-15 ถึง 2020-06-17 (34 วัน)** — สั้น ต้องระบุในข้อจำกัดโมเดล

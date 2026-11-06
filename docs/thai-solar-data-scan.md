@@ -13,7 +13,7 @@
 | 3 | [data.go.th](https://data.go.th) (ค้น "พลังงานแสงอาทิตย์") | ชุดสถิติพลังงานรายปี (EPPO/DEDE mirror) | ✗ | บางชุด | ✗ | ✗ | เปิด (ราชการ) | ไม่มี time series รายโรง |
 | 4 | [EGAT](https://www.egat.co.th/home/statistics-all-latest/) (ไฟล์ใน repo แล้ว) | กำลังผลิตตามสัญญารายปีระดับประเทศ 2512–2568 | ✗ | ✗ | ✗ | ✗ | ใช้ประกอบได้ | **แผน next-phase ระบุเองว่าใช้ไม่ได้เป็น label** |
 | 5 | Kaggle ค้น "Thailand solar" | ไม่มีชุดไทยรายโรง (มีแต่อินเดีย/อเมริกา) | — | — | — | — | — | dead end |
-| 6 | [UNISOLAR (Kaggle cdaclab)](https://www.kaggle.com/datasets/cdaclab/unisolar) | 42 ระบบ PV มหาวิทยาลัย La Trobe **ออสเตรเลีย**: generation 15-min 2 ปี + irradiance + อากาศ + **spec/capacity รายระบบ** + พิกัด | ✓ | ✓ (พิกัด) | ✓ | ✓ | ต้องยืนยันสิทธิ์ (paper ประกาศเป็น open dataset) | **ครบ 4 เงื่อนไข — แต่ไม่ใช่ไทย** |
+| 6 | [UNISOLAR (Kaggle cdaclab)](https://www.kaggle.com/datasets/cdaclab/unisolar) | 42 ระบบ PV มหาวิทยาลัย La Trobe **ออสเตรเลีย**: generation 15-min 2 ปี + irradiance + อากาศ + **spec/capacity รายระบบ** + พิกัด | ✓ | ✓ (พิกัด) | ✓ (ยืนยันจากตัวอย่างจริง: kWp มี 25/42 ระบบ, 21.4–539.8 kWp) | ✓ | **CC BY-NC-SA 4.0** (ยืนยันแล้ว — ใช้เพื่อการศึกษาได้) | **ครบ 4 เงื่อนไข — แต่ไม่ใช่ไทย · pipeline พร้อมที่ `prepare_unisolar.py`/`train_hourly_capacity.py` — รอดาวน์โหลดชุดเต็ม (Kaggle)** |
 | 7 | Mendeley [dbh93b6vp8](https://data.mendeley.com/datasets/dbh93b6vp8/3) (PV Production) | kWh + kWh/kWp — ไม่ยืนยันว่าไทย | ? | ? | ? | ? | ต้องตรวจ | ยังไม่ยืนยัน — ตรวจต่อถ้าทีมสนใจ |
 | 8 | ข้อมูลใน repo (DEDE irradiance 2560 / NASA POWER) | รังสี ไม่ใช่การผลิตจริง | — | — | — | — | มีอยู่แล้ว | ใช้เป็น weather feature ได้ ไม่ใช่ label |
 
