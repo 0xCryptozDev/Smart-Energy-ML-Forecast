@@ -29,6 +29,16 @@ def create_forecast(client) -> dict:
     return response.json()
 
 
+def test_new_province_uses_model_forecast_path(client) -> None:
+    response = client.post(
+        "/api/v1/forecasts",
+        json={"province_code": "96", "system_capacity_kwp": 5.0, "forecast_days": 1},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["province"] == "นราธิวาส"
+    assert response.json()["hourly"]
+
+
 # ---------------------------------------------------------------------------
 # (1) POST /forecasts สำเร็จ — ค่าตรงกับที่โมเดลคืน + บันทึก DB ครบ + คำแนะนำชุดเดียวกัน
 # ---------------------------------------------------------------------------

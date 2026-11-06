@@ -48,6 +48,11 @@ export function getLocations() {
   return request('/locations')
 }
 
+/** EGAT national annual contracted capacity; context only, not an ML input. */
+export function getEgatCapacity() {
+  return request('/reference/egat-capacity')
+}
+
 /** POST /api/v1/forecasts — สร้างผลพยากรณ์ */
 export function postForecast(body) {
   return request('/forecasts', {

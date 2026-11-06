@@ -1,5 +1,7 @@
 # B1–B4 verification / TDD evidence
 
+> บันทึกการตรวจเดิมก่อนเพิ่ม 77 จังหวัดและข้อมูล EGAT; ไม่ใช่หลักฐานว่าโมเดลผ่านการทดสอบกับผลผลิตโซลาร์ไทย ดู [งานตรวจรอบถัดไป](next-phase.md)
+
 27 Oct 2026 · branch `rattanapon` · source: `Project-Roles.md` B1–B4 and `Project.md` §19.
 
 ## User journeys and guarantees

@@ -1,5 +1,12 @@
 # REST API — สัญญาฉบับ implement จริง (Backend C1–C4)
 
+## ส่วนเพิ่ม 6 พ.ย. 2026
+
+- `GET /api/v1/locations` คืน `count: 77` พร้อมรหัส ชื่อ และพิกัดจังหวัดสำหรับ Open-Meteo
+- `GET /api/v1/reference/egat-capacity` คืน `annual: [{year_be, renewable_mw, total_mw}]` และ `solar_only: false`, `used_for_prediction: false` หน่วย MW ตามสัญญาระดับประเทศ ไม่ใช่กำลังโซลาร์รายจังหวัด
+- `POST /api/v1/forecasts` ใช้ `predict()` ของโมเดลเดิม; EGAT ไม่เข้า prediction path และ `system_capacity_kwp` ยังไม่ใช่ feature ของโมเดล
+
+
 > สถานะ: **ตรงกับโค้ดจริงใน `backend/app`** · Backend (จารุกิตติ์) รับผิดชอบการ implement ·
 > ค่า kW/kWh ทุกค่าใน response มาจาก `predict()` ของ model artifact ที่โหลดจริงเท่านั้น
 > (`Project.md` §19) — ตัวเลขในตัวอย่างด้านล่างเป็นรูปแบบเท่านั้น ไม่ใช่ผลพยากรณ์จริง

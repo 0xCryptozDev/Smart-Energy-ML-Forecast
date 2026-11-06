@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getLocations, postForecast } from '../services/api.js'
+import { getLocations, getEgatCapacity, postForecast } from '../services/api.js'
 import HourlyChart from '../components/HourlyChart.jsx'
 import DailyChart from '../components/DailyChart.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
@@ -46,6 +46,7 @@ function formatKwh(value) {
  */
 export default function Dashboard({ preview = false }) {
   const [locations, setLocations] = useState([])
+  const [egatCapacity, setEgatCapacity] = useState(null)
   const [locationsError, setLocationsError] = useState(null)
   const [provinceCode, setProvinceCode] = useState('')
   const [capacityKwp, setCapacityKwp] = useState(SUPPORTED_CAPACITY_KWP[0])
@@ -75,6 +76,14 @@ export default function Dashboard({ preview = false }) {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    getEgatCapacity()
+      .then((data) => { if (!cancelled) setEgatCapacity(data) })
+      .catch(() => { /* Reference data is optional context; forecasts remain independent. */ })
+    return () => { cancelled = true }
   }, [])
 
   const selectedProvince = locations.find((item) => item.province_code === provinceCode)
@@ -162,17 +171,17 @@ export default function Dashboard({ preview = false }) {
         </label>
 
         <label className="field">
-          ขนาดระบบที่รองรับ (kWp)
+          กำลังสูงสุดของโรงอ้างอิง (kW)
           <span className="field-control">
             <select
               value={capacityKwp}
               onChange={(event) => setCapacityKwp(Number(event.target.value))}
               disabled={loading}
-              aria-label="ขนาดระบบที่รองรับ"
+              aria-label="กำลังสูงสุดของโรงอ้างอิง"
             >
               {SUPPORTED_CAPACITY_KWP.map((kwp, index) => (
                 <option key={kwp} value={kwp}>
-                  {`โรงไฟฟ้าอ้างอิง ${String.fromCharCode(65 + index)} · ${kwp.toLocaleString('th-TH')} kWp`}
+                  {`โรงไฟฟ้าอ้างอิง ${String.fromCharCode(65 + index)} · ${kwp.toLocaleString('th-TH')} kW`}
                 </option>
               ))}
             </select>
@@ -212,6 +221,17 @@ export default function Dashboard({ preview = false }) {
       <p className="meta" style={{ margin: '0 0 14px' }}>
         ⚠ {CAPACITY_DISCLAIMER} ขนาดระบบรองรับเฉพาะสเกลโรงอ้างอิงที่มีข้อมูลวัดจริง ไม่ใช่ nameplate kWp
       </p>
+
+      {egatCapacity?.annual?.length > 0 && (() => {
+        const latest = egatCapacity.annual[egatCapacity.annual.length - 1]
+        return (
+          <p className="meta" style={{ margin: '0 0 14px' }}>
+            ข้อมูลประกอบจาก กฟผ. ปี {latest.year_be}: กำลังผลิตตามสัญญาของระบบไฟฟ้าทั้งประเทศ{' '}
+            {latest.total_mw.toLocaleString('th-TH')} MW (หมวดพลังงานทดแทน{' '}
+            {latest.renewable_mw?.toLocaleString('th-TH') ?? '-'} MW) — ไม่ใช่กำลังผลิตโซลาร์รายจังหวัดและไม่ได้ใช้คำนวณผลพยากรณ์
+          </p>
+        )
+      })()}
 
       {locationsError && (
         <p role="alert" className="state-error">

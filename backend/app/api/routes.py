@@ -15,6 +15,7 @@ features → predict → เรียงลำดับผล → บันท�
 """
 
 import functools
+import csv
 import json
 import logging
 from collections.abc import Generator
@@ -54,6 +55,7 @@ api_router = APIRouter(prefix="/api/v1")
 
 # ไฟล์รายชื่อจังหวัด (ข้อมูล static ที่ตรวจสอบได้ ไม่ใช่ค่าพยากรณ์)
 _LOCATIONS_FILE = Path(__file__).resolve().parent.parent / "data" / "locations_th.json"
+_EGAT_FILE = Path(__file__).resolve().parent.parent / "data" / "egat_contract_capacity_annual.csv"
 
 # Asia/Bangkok (UTC+7, ไม่มี daylight saving) — เก็บ DB เป็น UTC แสดงผลเป็น +07:00
 BANGKOK_TZ = timezone(timedelta(hours=7))
@@ -195,6 +197,38 @@ def list_locations() -> dict:
     """
     locations = _load_locations()
     return {"locations": list(locations), "count": len(locations)}
+
+
+@api_router.get("/reference/egat-capacity", tags=["reference"])
+def get_egat_capacity() -> dict:
+    """National annual contracted capacity for context; not a solar forecast input."""
+    if not _EGAT_FILE.exists():
+        raise HTTPException(status_code=500, detail="EGAT reference data file is missing")
+    with _EGAT_FILE.open(encoding="utf-8-sig", newline="") as source:
+        rows = list(csv.reader(source))
+    if len(rows) < 2 or len(rows[0]) != 9:
+        raise HTTPException(status_code=500, detail="EGAT reference data has an invalid schema")
+    annual = []
+    for row in rows[1:]:
+        if len(row) != 9:
+            raise HTTPException(status_code=500, detail="EGAT reference data has an invalid row")
+        try:
+            annual.append({
+                "year_be": int(row[0]),
+                "renewable_mw": float(row[6].replace(",", "")) if row[6].strip() not in ("", "-", "–") else None,
+                "total_mw": float(row[8].replace(",", "")),
+            })
+        except ValueError as exc:
+            raise HTTPException(status_code=500, detail="EGAT reference data has an invalid value") from exc
+    annual.sort(key=lambda item: item["year_be"])
+    return {
+        "source": "EGAT",
+        "scope": "Thailand national electricity system",
+        "unit": "MW contracted capacity",
+        "solar_only": False,
+        "used_for_prediction": False,
+        "annual": annual,
+    }
 
 
 @api_router.post("/forecasts", tags=["forecasts"], response_model=ForecastResponse)

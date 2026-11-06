@@ -1,5 +1,11 @@
 # data/ — ชุดข้อมูลของโปรเจกต์
 
+## ข้อมูล EGAT และ 77 จังหวัด (เพิ่ม 6 พ.ย. 2026)
+
+`raw/egat/contract_capacity_annual_2512_2568.csv` เป็นสถิติ **กำลังผลิตตามสัญญา (MW) รายปี พ.ศ. 2512–2568 ของระบบไฟฟ้าไทยทั้งประเทศ** จากไฟล์ที่ผู้ใช้ให้มา หมวด “พลังงานทดแทน” ไม่แยกโซลาร์ ไม่มีจังหวัด ผลผลิตจริงรายชั่วโมง หรือขนาดแผง ใช้เป็นบริบท Dashboard ผ่าน `GET /api/v1/reference/egat-capacity` เท่านั้น ไม่ใช้ฝึกหรืออนุมานโมเดล แหล่งเผยแพร่: [กฟผ.](https://www.egat.co.th/home/statistics-all-latest/)
+
+รายชื่อ 77 จังหวัดใน `backend/app/data/locations_th.json` ใช้รหัส/ชื่อจาก [Thailand Geography JSON](https://github.com/thailand-geography-data/thailand-geography-json) และพิกัดจาก [Open Admin Data](https://github.com/open-admin-data/thailand-administrative-divisions) (CC BY 4.0) พร้อมรักษาพิกัด 15 จังหวัดเดิมไว้ เป็นพิกัดสำหรับเรียก Open-Meteo ไม่ใช่หลักฐานว่าโมเดลถูกตรวจสอบกับการผลิตจริงครบ 77 จังหวัด สคริปต์นำเข้า: `tools/import_reference_data.py`
+
 > ✅ **ไฟล์ข้อมูลทั้งหมดถูก commit ไว้ใน repo นี้แล้ว** (repo เป็น private เพื่อให้ทีม clone แล้วมีข้อมูลครบ ไม่ต้องหาเอง) — ⚠️ ห้ามทำ repo public เพราะมีลิขสิทธิ์ของแหล่งข้อมูลเดิมปนอยู่
 
 ## สิ่งที่มีอยู่แล้วใน `data/raw/`
