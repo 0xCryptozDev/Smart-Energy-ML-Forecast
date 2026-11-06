@@ -7,7 +7,7 @@
 
 ## 7. UNISOLAR — ชุดข้อมูลเฟสใหม่ (capacity เป็น feature จริง)
 
-> เพิ่ม 2026-11-06 ตามแผน `docs/next-phase.md` · ผู้ทำ: ฆนาการ (A) · **สถานะ: pipeline พร้อม — รอดาวน์โหลดชุดเต็มจาก Kaggle**
+> เพิ่ม 2026-11-06 ตามแผน `docs/next-phase.md` · ผู้ทำ: ฆนาการ (A) · **สถานะ: ฝึกจากชุดเต็มแล้ว (25 ระบบ) — artifact `hourly_capacity_model.joblib` (random-forest-cap-v1)**
 
 - **คืออะไร:** 42 ระบบ PV ใน 5 วิทยาเขตของ La Trobe University, **ออสเตรเลีย** · generation 15-min (ม.ค. 2020–เม.ย. 2022) + GHI รายชั่วโมง + weather 15-min + **metadata kWp รายระบบ (มีจริง 25/42 ระบบ, ช่วง 21.4–539.8 kWp)**
 - **สิทธิ์:** CC BY-NC-SA 4.0 (Kaggle page) — ใช้เพื่อการศึกษาได้ ต้องอ้างอิงแหล่ง · ไม่ใช่ไทย → คง disclaimer §6.3
@@ -22,8 +22,11 @@
 | `Monthly_Summary_Solar.csv` | สรุปรายเดือน | ไม่ใช้ฝึก |
 
 - **สคริปต์:** `ml/scripts/prepare_unisolar.py` (join ทุกอย่างรายชั่วโมงระดับ site + `capacity_kwp` เป็น feature) → `train_hourly_capacity.py` (RF/XGB, มี `capacity_kwp` ใน schema, holdout ระดับ site, MAE แยกระบบ + normalized per kWp)
-- **ผลทดสอบ pipeline บนตัวอย่าง** (1 site, 384.1 kWp, 1 ปี — พิสูจน์ว่าโค้ดรันจริง **ยังไม่ใช่โมเดลจริง**): XGB val MAE 4.3 kW เทียบ baseline 17.5 kW · artifact `hourly_capacity_model.joblib` (suffix `cap-v1`) ถูกเขียนด้วยข้อมูลตัวอย่าง — **ต้องฝึกใหม่ด้วยชุดเต็มก่อนใช้ใน API**
-- **สิ่งที่ต้องการต่อ:** บัญชี Kaggle ฟรี + `kaggle.json` เพื่อดาวน์โหลดชุดเต็ม (`kaggle datasets download -d cdaclab/unisolar`) แล้วรันสคริปต์ 2 ตัวนี้ซ้ำ — ชุดเต็มมีหลายขนาดระบบ จึงฝึก capacity-as-feature ได้จริงตาม §6.3
+- **ผลฝึกจากชุดเต็ม (2026-11-06):** 25 ระบบ (campus Bundoora) · 102,784 แถวรายชั่วโมง · split ตามเวลา 60/20/20 + holdout site ไม่เคยฝึก [21, 27, 34, 37]
+  - โมเดลที่เลือก: **Random Forest** (`random-forest-cap-v1`) — val MAE 1.6 kW vs baseline 3.1 kW
+  - test (ระบบที่ฝึก, ช่วงเวลาใหม่): MAE 1.15 kW · R² 0.731
+  - **ระบบไม่เคยฝึก (holdout site): MAE 2.38 kW · R² 0.415** — generalize ได้ระดับปานกลาง, site 27 (ขนาดต่างจาก train มาก) แย่สุด (MAE 12.84 kW) → API ต้อง จำกัด kWp ในช่วงฝึก + แสดง uncertainty (รายละเอียดใน `ml/artifacts/evaluation_report_capacity.json`)
+- **สิ่งที่ทำแล้ว:** ดาวน์โหลดชุดเต็มจาก Kaggle (ต้องมี `kaggle.json`) — หมายเหตุ: ชุดเต็มไม่มีไฟล์ GHI ใน zip จึงใช้ GHI จาก GitHub ตัวอย่างของโปรเจกต์เดียวกัน (ครอบคลุมช่วง 2019-12–2022-05 ตรงกัน)
 
 
 - ดาวน์โหลดเองจาก: https://www.kaggle.com/datasets/anikannal/solar-power-generation-data ไปไว้ที่ `data/raw/kaggle/` (ดู `data/README.md`) — **ครบแล้ว ณ ตอนนี้** อยู่ที่ `data/raw/Solar_Power_Generation_Data/`

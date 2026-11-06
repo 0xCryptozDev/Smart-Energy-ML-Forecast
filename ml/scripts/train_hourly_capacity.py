@@ -152,7 +152,9 @@ def main() -> None:
     }
     test_parts = {"test_all": test}
     if holdout:
-        test_parts["test_unseen_sites"] = test[test["SiteKey"].isin(holdout)]
+        # ระบบไม่เคยฝึกถูกตัดออกจาก train/test ทั้งชุด — ประเมินในช่วงวัน test เดียวกัน
+        unseen = df[df["SiteKey"].isin(holdout)]
+        test_parts["test_unseen_sites"] = unseen[unseen.index.isin(test.index)]
 
     results = {}
     for name, model in fitted.items():

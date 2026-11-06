@@ -62,10 +62,18 @@ def main() -> None:
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    sites = pd.read_csv(in_dir / "Solar_Site_Details.csv")
-    gen = pd.read_csv(in_dir / "Solar_Generation_sub.csv")
-    wx = pd.read_csv(in_dir / "Weather_data_sub.csv")
-    ghi = pd.read_csv(in_dir / "Solar_Irradiance.csv")
+    def find_one(pattern: str) -> Path:
+        hits = [p for p in in_dir.glob("*.csv")
+                if pattern.lower() in p.stem.lower()]
+        if not hits:
+            raise SystemExit(f"หาไฟล์ '{pattern}' ไม่เจอใน {in_dir}")
+        return max(hits, key=lambda p: p.stat().st_size)  # ชุดเต็มมักใหญ่กว่า sub
+
+    # ชื่อไฟล์ต่างกันระหว่างชุดเต็ม (Kaggle) กับตัวอย่าง (GitHub) — หาด้วย pattern
+    sites = pd.read_csv(find_one("Site_Details"))
+    gen = pd.read_csv(find_one("Generation"))
+    wx = pd.read_csv(find_one("Weather"))
+    ghi = pd.read_csv(find_one("Irradiance"))
 
     # ---- site metadata: เอาเฉพาะระบบที่มี kWp จริง (§6.3 ต้องการ nameplate) ----
     sites = sites[sites["kWp"].notna()].copy()
