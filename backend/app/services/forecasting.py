@@ -26,6 +26,7 @@ logger = logging.getLogger("backend.forecasting")
 
 # ชื่อไฟล์ artifact ที่ pipeline ฝั่ง ml/ ต้องสร้างไว้ใน MODEL_ARTIFACTS_DIR
 HOURLY_MODEL_FILENAME = "hourly_model.joblib"
+CAPACITY_MODEL_FILENAME = "hourly_capacity_model.joblib"
 DAILY_MODEL_FILENAME = "daily_model.joblib"
 FEATURE_SCHEMA_FILENAME = "feature_schema.json"
 
@@ -54,7 +55,8 @@ class ForecastingService:
 
         ไม่มี fallback ใด ๆ: ระบบจะไม่พยากรณ์จนกว่า artifact จะพร้อม (§19 rule 2)
         """
-        self.hourly = self._load_one(HOURLY_MODEL_FILENAME, "hourly")
+        filename = CAPACITY_MODEL_FILENAME if (self.artifacts_dir / CAPACITY_MODEL_FILENAME).exists() else HOURLY_MODEL_FILENAME
+        self.hourly = self._load_one(filename, "hourly")
         self.daily = self._load_one(DAILY_MODEL_FILENAME, "daily")
 
     def _load_one(self, filename: str, label: str) -> ArtifactBundle:

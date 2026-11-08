@@ -82,6 +82,7 @@ def make_weather_payload() -> dict[str, Any]:
             ],
             "relative_humidity_2m": [60.0] * PAYLOAD_HOURS,
             "wind_speed_10m": [2.0] * PAYLOAD_HOURS,
+            "cloud_cover": [20.0] * PAYLOAD_HOURS,
         },
     }
 

@@ -29,6 +29,7 @@ HOURLY_VARIABLES = [
     "shortwave_radiation",
     "relative_humidity_2m",
     "wind_speed_10m",
+    "cloud_cover",
 ]
 
 DEFAULT_TIMEOUT_SECONDS = 15.0
@@ -65,6 +66,10 @@ class FeatureBuildError(RuntimeError):
 CONFIRMED_FEATURE_ALIASES: dict[str, str] = {
     "shortwave_radiation_wm2": "shortwave_radiation",
     "temperature_2m_c": "temperature_2m",
+    "ghi_wm2": "shortwave_radiation",
+    "relative_humidity_pct": "relative_humidity_2m",
+    "wind_speed_kmh": "wind_speed_10m",
+    "cloud_cover_pct": "cloud_cover",
 }
 
 # ✅ รายวัน (artifact ทีม B, model_version "daily-xgboost-v1"): feature_names จริง =
@@ -247,13 +252,17 @@ def _payload_hourly_frame(payload: dict[str, Any]) -> pd.DataFrame:
 
 
 def _resolve_hourly_feature(
-    name: str, frame: pd.DataFrame, local_time: pd.Series
+    name: str, frame: pd.DataFrame, local_time: pd.Series, capacity_kwp: float | None = None
 ) -> pd.Series:
     """หาค่าคอลัมน์ feature รายชั่วโมงจาก mapping / time features — ไม่ได้ก็ raise
 
     `local_time` คือเวลาท้องถิ่น Asia/Bangkok (tz-aware) — time/cyclical feature
     ทุกตัวคำนวณจากตัวแปรนี้ ไม่ใช่คอลัมน์ time (UTC) ของ payload
     """
+    if name == "capacity_kwp":
+        if capacity_kwp is None:
+            raise FeatureBuildError("capacity_kwp is required by the hourly model")
+        return pd.Series(float(capacity_kwp), index=frame.index)
     if name in OPEN_METEO_FEATURE_MAP:
         variable = OPEN_METEO_FEATURE_MAP[name]
         if variable not in frame.columns:
@@ -290,6 +299,7 @@ def build_feature_data(
     hourly_feature_names: tuple[str, ...] | list[str],
     daily_feature_names: tuple[str, ...] | list[str],
     plant_id: float | None = None,
+    capacity_kwp: float | None = None,
 ) -> WeatherFeatureData:
     """แปลง payload Open-Meteo เป็น features ครบ hourly/daily + เวลา/วันที่ที่ align กัน
 
@@ -315,7 +325,7 @@ def build_feature_data(
     # ---- hourly frame ----
     hourly_frame = pd.DataFrame(index=frame.index)
     for name in hourly_feature_names:
-        hourly_frame[name] = _resolve_hourly_feature(name, frame, bangkok_time)
+        hourly_frame[name] = _resolve_hourly_feature(name, frame, bangkok_time, capacity_kwp)
 
     # ---- daily frame (group ตามวันที่ Asia/Bangkok) ----
     day_keys = bangkok_time.dt.date.tolist()

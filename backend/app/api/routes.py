@@ -18,6 +18,7 @@ import functools
 import csv
 import json
 import logging
+import math
 from collections.abc import Generator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -138,6 +139,9 @@ def _response_disclaimer(http_request: Request) -> str:
         metadata_disclaimer = service.hourly.metadata.get("disclaimer")
         if metadata_disclaimer:
             return str(metadata_disclaimer)
+        if service.hourly.metadata.get("capacity_feature"):
+            return ("โมเดลรายชั่วโมงฝึกจาก UNISOLAR ประเทศออสเตรเลีย; โมเดลรายวันฝึกจากอินเดีย "
+                    "ยังไม่ยืนยันความแม่นยำกับระบบจริงในไทย ผลระบบที่ไม่เคยฝึกมีความไม่แน่นอนสูง")
     return DEFAULT_DISCLAIMER
 
 
@@ -151,6 +155,21 @@ def _validate_capacity_against_metadata(service: ForecastingService, capacity_kw
       → ผ่านเงื่อนไข >0 ของ Pydantic ตามเดิม
     """
     metadata = service.hourly.metadata if service.hourly is not None else {}
+    if not math.isfinite(capacity_kwp):
+        raise HTTPException(status_code=422, detail="system_capacity_kwp must be finite")
+    trained_range = metadata.get("trained_capacity_kwp_range")
+    if metadata.get("capacity_feature"):
+        if "capacity_kwp" not in service.hourly.feature_names or not isinstance(trained_range, (list, tuple)) or len(trained_range) != 2:
+            raise HTTPException(status_code=503, detail="Capacity model metadata is incomplete")
+        try:
+            lower, upper = map(float, trained_range)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=503, detail="Capacity model metadata has an invalid range") from exc
+        if not (math.isfinite(lower) and math.isfinite(upper) and 0 < lower <= upper):
+            raise HTTPException(status_code=503, detail="Capacity model metadata has an invalid range")
+        if not lower <= capacity_kwp <= upper:
+            raise HTTPException(status_code=422, detail=f"system_capacity_kwp must be within the trained range {lower}–{upper} kWp")
+        return
     supported = metadata.get("supported_capacity_kwp")
     if supported:
         supported_values = [float(value) for value in supported]
@@ -197,6 +216,24 @@ def list_locations() -> dict:
     """
     locations = _load_locations()
     return {"locations": list(locations), "count": len(locations)}
+
+
+@api_router.get("/models/capabilities", tags=["models"])
+def get_model_capabilities(http_request: Request) -> dict:
+    """Expose the active model contract so clients can set capacity limits."""
+    service = _require_loaded_service(http_request)
+    assert service.hourly is not None and service.daily is not None
+    metadata = service.hourly.metadata
+    return {
+        "hourly_model_version": service.hourly.model_version,
+        "daily_model_version": service.daily.model_version,
+        "hourly_capacity_feature": bool(metadata.get("capacity_feature")),
+        "hourly_capacity_kwp_range": metadata.get("trained_capacity_kwp_range"),
+        "hourly_supported_capacity_kwp": metadata.get("supported_capacity_kwp"),
+        "hourly_source": metadata.get("provenance", {}).get("dataset"),
+        "daily_capacity_feature": "capacity_kwp" in service.daily.feature_names,
+        "disclaimer": _response_disclaimer(http_request),
+    }
 
 
 @api_router.get("/reference/egat-capacity", tags=["reference"])
@@ -248,8 +285,7 @@ async def create_forecast(
     service = _require_loaded_service(http_request)
     assert service.hourly is not None and service.daily is not None
 
-    # 0. ตรวจ capacity กับ metadata ของ artifact (§19 rule 8 — metadata-driven,
-    #    ตอนนี้ artifact ยังไม่มี supported_capacity_kwp จึงผ่านแค่ >0 รอทีม A ประกาศ)
+    # 0. ตรวจ capacity กับ metadata ของ artifact ก่อนเรียก weather
     _validate_capacity_against_metadata(service, request.system_capacity_kwp)
 
     # 1. ตรวจ province_code กับ static locations (404 ถ้าไม่พบ)
@@ -269,9 +305,7 @@ async def create_forecast(
             detail=f"Weather service error: {exc}",
         ) from exc
 
-    # 3. แปลง payload เป็น feature DataFrame ตาม feature schema ที่ artifact แนบมา
-    #    (ไม่รวม system_capacity_kwp — §19 rule 8: ใช้ capacity เป็น feature ต้องมี
-    #    หลักฐานข้อมูลฝึกรองรับก่อน จึงเก็บไว้เฉพาะ metadata/config)
+    # 3. แปลง payload เป็น feature DataFrame ตาม schema; โมเดลใหม่รับ capacity_kwp
     #    parse payload "ครั้งเดียว" — เวลา/วันที่ที่ได้รับประกันว่า align กับแถว feature
     #    ⚠️ plant_id — ยังเป็นคำถามเปิดรอ PM/ทีม B: ชั่วคราวใช้ reference_plant_ids
     #    ตัวแรกจาก metadata ของ artifact รายวัน (จุดแก้เดียว อยู่ใน weather.py)
@@ -283,6 +317,7 @@ async def create_forecast(
             service.hourly.feature_names,
             service.daily.feature_names,
             plant_id=plant_id,
+            capacity_kwp=request.system_capacity_kwp,
         )
     except WeatherServiceError as exc:
         raise HTTPException(

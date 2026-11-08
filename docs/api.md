@@ -1,5 +1,15 @@
 # REST API — สัญญาฉบับ implement จริง (Backend C1–C4)
 
+## Capacity model (9 พ.ย. 2026)
+
+`POST /api/v1/forecasts` ใช้ `ml/artifacts/hourly_capacity_model.joblib` (`random-forest-cap-v1`) เมื่อไฟล์มีอยู่ และใช้ `hourly_model.joblib` ตาม metadata เดิมเมื่อไม่มีไฟล์ใหม่ รายชั่วโมงรับ `system_capacity_kwp` เป็น feature `capacity_kwp` จริง พร้อม GHI, อุณหภูมิ, ความชื้น, ลม, เมฆ และ feature เวลา รวม 10 ตัว ไม่มีการคูณสเกลผลทำนาย ช่วงที่รับคือ **29.45–384.12 kWp** ตาม `trained_capacity_kwp_range` ใน artifact; นอกช่วงตอบ `422` ก่อนเรียก Open-Meteo และก่อนบันทึก DB
+
+`model_version` ใน response และประวัติระบุเวอร์ชันรายชั่วโมงและรายวัน (เช่น `random-forest-cap-v1|daily-xgboost-v1`) เพื่อ trace ที่มา รายวันยังใช้โมเดลเดิมจากอินเดียซึ่ง **ไม่รับ capacity เป็น feature** จึงไม่ควรตีความผล kWh รายวันว่าเฉพาะขนาดที่กรอก รายชั่วโมงฝึกจาก UNISOLAR ออสเตรเลีย (25 ระบบ); holdout ระบบใหม่ MAE 2.38 kW, R² 0.415 จึงยังไม่ยืนยันความแม่นยำกับระบบจริงในไทย Disclaimer ใน response ระบุข้อจำกัดนี้ EGAT อยู่ที่ `/api/v1/reference/egat-capacity` และไม่เข้าทางพยากรณ์
+
+`GET /api/v1/models/capabilities` คืนเวอร์ชันโมเดลรายชั่วโมง/รายวัน, `hourly_capacity_feature`, `hourly_capacity_kwp_range`, `hourly_supported_capacity_kwp`, `hourly_source`, `daily_capacity_feature` และ `disclaimer` จาก artifact ที่โหลดอยู่ UI ใช้ endpoint นี้อ่านช่วงที่รับจริง หาก artifact ใหม่ไม่อยู่ ระบบโหลด artifact เดิมและคืน list ของ capacity เดิมตาม metadata
+
+รายละเอียดโมเดลรายชั่วโมง Kaggle ด้านล่างเป็นบันทึกสัญญาเดิมที่ใช้เฉพาะเมื่อไม่มี artifact UNISOLAR
+
 ## ส่วนเพิ่ม 6 พ.ย. 2026
 
 - `GET /api/v1/locations` คืน `count: 77` พร้อมรหัส ชื่อ และพิกัดจังหวัดสำหรับ Open-Meteo
@@ -33,7 +43,7 @@ Response `200`:
   "locations": [
     {"province_code": "10", "province_name_th": "กรุงเทพมหานคร", "latitude": 13.7563, "longitude": 100.5018}
   ],
-  "count": 15
+  "count": 77
 }
 ```
 
