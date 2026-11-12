@@ -1,5 +1,11 @@
 # แผนงานรอบถัดไป: 77 จังหวัดและข้อมูล EGAT
 
+## อัปเดตส่วนจารุกิตติ์ 9 พ.ย. 2026
+
+Backend บน branch `jarukit` โหลด `hourly_capacity_model.joblib` เป็นโมเดลรายชั่วโมงหลักและใช้ `hourly_model.joblib` เดิมเมื่อไม่มี artifact ใหม่ รับ `system_capacity_kwp` เข้า feature `capacity_kwp` จริง จำกัดช่วง 29.45–384.12 kWp ตาม metadata และเปิด `GET /api/v1/models/capabilities` ให้ UI อ่านข้อจำกัด/เวอร์ชัน/แหล่งข้อมูลจากโมเดลที่โหลด ผลรายวันยังมาจาก artifact อินเดียและยังไม่รับ capacity เป็น feature `model_version` ใน response และ DB ระบุทั้งสองโมเดล; EGAT แยกเป็น reference endpoint
+
+ตรวจพิกัดทั้ง 77 จังหวัดว่ารหัสไม่ซ้ำและอยู่ในขอบเขตประเทศไทย ทดสอบ POST forecast ทั้ง 77 จังหวัดด้วย weather fixture และตรวจ Open-Meteo จริงครบ 77 พิกัดด้วย `backend/check_weather_coverage.py`: **77/77 ผ่าน** ณ วันที่อัปเดต การตรวจ weather coverage เป็นการตรวจข้อมูลอากาศ ไม่ใช่การยืนยันความแม่นยำของผลผลิตโซลาร์ไทย
+
 อัปเดต 6 พ.ย. 2026 · เอกสารนี้แยก **สิ่งที่ทำแล้ว** ออกจาก **สิ่งที่ยังต้องหาหลักฐาน**
 
 ## ระบบทำอะไรและทำงานอย่างไร
