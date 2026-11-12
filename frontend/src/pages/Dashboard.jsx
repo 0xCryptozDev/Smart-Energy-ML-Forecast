@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react'
-import { getLocations, getEgatCapacity, postForecast } from '../services/api.js'
+import {
+  getLocations,
+  getEgatCapacity,
+  getModelCapabilities,
+  getForecastHistory,
+  postForecast,
+} from '../services/api.js'
 import HourlyChart from '../components/HourlyChart.jsx'
 import DailyChart from '../components/DailyChart.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
+import { Skeleton } from '../components/Skeleton.jsx'
 import { normalizeRecommendations } from '../utils/recommendedHours.js'
+import { useCountUp } from '../utils/useCountUp.js'
+import { ChevronDownIcon } from '../components/Icons.jsx'
+import SolarArt from '../components/SolarArt.jsx'
 import { SAMPLE_FORECAST } from '../preview/sampleForecast.js'
 
 // แหล่งข้อมูลอากาศตามสเปก Project.md §3/§11 — backend ดึงพยากรณ์อากาศจาก Open-Meteo เสมอ
@@ -15,9 +25,9 @@ const WEATHER_SOURCE = 'Open-Meteo'
 // TODO: ย้ายไปอ่านรายการนี้จาก API (artifact metadata) เมื่อ backend เปิด endpoint ให้
 const SUPPORTED_CAPACITY_KWP = [23616, 27326]
 const CAPACITY_DISCLAIMER =
-  'ค่าพยากรณ์มาจากการจำลองด้วยโมเดล ML ที่ฝึกจากข้อมูลโรงไฟฟ้าในประเทศอินเดีย '
-  + 'ไม่ได้มีการตรวจสอบในโรงไฟฟ้าจริงในประเทศไทย '
-  + 'ซึ่งไม่ควรนำข้อมูลนี้ไประบุขนาดระบบ kWp ที่แท้จริงได้'
+  'ค่าพยากรณ์มาจากการจำลองด้วยโมเดล ML ที่ฝึกจากข้อมูลโรงไฟฟ้าในประเทศอินเดีย ' +
+  'ไม่ได้มีการตรวจสอบในโรงไฟฟ้าจริงในประเทศไทย ' +
+  'ซึ่งไม่ควรนำข้อมูลนี้ไประบุขนาดระบบ kWp ที่แท้จริงได้'
 
 /** ส่วนวันที่ (YYYY-MM-DD) จาก ISO timestamp */
 function dateOfIso(iso) {
@@ -36,26 +46,52 @@ function timeLabel(iso) {
   })} น.`
 }
 
+/** เวลา + วันที่แบบอ่านง่าย (Asia/Bangkok) สำหรับรายการประวัติ */
+function formatRunTime(iso) {
+  if (typeof iso !== 'string') return '-'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '-'
+  return date.toLocaleString('th-TH', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'Asia/Bangkok',
+  })
+}
+
+/** เลขมีคอมมาพัน + ทศนิยม 1 ตำแหน่ง (kW / kWh) */
+function formatKw(value) {
+  return Number.isFinite(value)
+    ? value.toLocaleString('th-TH', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })
+    : '-'
+}
+
 function formatKwh(value) {
-  return Number.isFinite(value) ? value.toFixed(1) : '-'
+  return formatKw(value)
 }
 
 /**
  * ภาพรวมพยากรณ์ (Project.md §10.1 · ดีไซน์ Figma "Solar-Energy-UI")
  * แสดงผลเฉพาะค่าที่ได้จาก API จริง (Project.md §19 — ห้าม mock ค่าพยากรณ์ใน UI)
  */
-export default function Dashboard({ preview = false }) {
+export default function Dashboard({ preview = false, onOpenHistory }) {
   const [locations, setLocations] = useState([])
   const [egatCapacity, setEgatCapacity] = useState(null)
   const [locationsError, setLocationsError] = useState(null)
   const [provinceCode, setProvinceCode] = useState('')
   const [capacityKwp, setCapacityKwp] = useState(SUPPORTED_CAPACITY_KWP[0])
+  const [capabilities, setCapabilities] = useState(null)
+  const [capabilitiesError, setCapabilitiesError] = useState(null)
   const [forecastDays, setForecastDays] = useState(3)
 
   // โหมดตัวอย่าง: เริ่มด้วยข้อมูลจำลอง (sampleForecast) — ปิดปุ่มส่งจริงไว้
   const [forecast, setForecast] = useState(preview ? SAMPLE_FORECAST : null)
   const [loading, setLoading] = useState(false)
   const [forecastError, setForecastError] = useState(null)
+  // forecast_id ของรอบที่เพิ่งกดพยากรณ์ — ใช้เลือกว่าครั้งนี้ "มาถึง" ด้วยโมชันหรือไม่
+  const [freshId, setFreshId] = useState(null)
 
   // โหลดรายชื่อจังหวัดจาก GET /api/v1/locations
   useEffect(() => {
@@ -86,7 +122,22 @@ export default function Dashboard({ preview = false }) {
     return () => { cancelled = true }
   }, [])
 
-  const selectedProvince = locations.find((item) => item.province_code === provinceCode)
+  useEffect(() => {
+    let cancelled = false
+    getModelCapabilities().then((data) => {
+      if (cancelled) return
+      setCapabilities(data)
+      const range = data?.hourly_capacity_kwp_range
+      if (data?.hourly_capacity_feature && Array.isArray(range) && range.length === 2) {
+        setCapacityKwp(Number(range[0]))
+      }
+    }).catch((err) => { if (!cancelled) setCapabilitiesError(err.message) })
+    return () => { cancelled = true }
+  }, [])
+
+  const selectedProvince = locations.find(
+    (item) => item.province_code === provinceCode
+  )
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -110,17 +161,38 @@ export default function Dashboard({ preview = false }) {
         forecast_days: forecastDays,
       })
       setForecast(result)
+      // ผลใหม่จากปุ่มเท่านั้นที่ "มาถึง" ด้วยโมชัน — เปิดหน้า/สลับแท็บไม่ฉาก
+      setFreshId(result.forecast_id)
     } catch (err) {
-      setForecast(null)
+      // คงผลรอบเดิมไว้บนจอ — error แสดงด้านบนชัดเจนว่า "รอบใหม่พลาด"
+      // ไม่ลบข้อมูลเดิมที่ผู้ใช้ยังอ้างอิงอยู่ (app-screens §11)
       setForecastError(err.message)
     } finally {
       setLoading(false)
     }
   }
 
-  const hasResult = forecast !== null && !forecastError
+  const hasResult = forecast !== null
   const hourly = hasResult ? (forecast.hourly ?? []) : []
   const daily = hasResult ? (forecast.daily ?? []) : []
+
+  // รอบพยากรณ์ล่าสุด (ข้อมูลจริงจาก GET /forecasts) — เติมหน้าว่างก่อนพยากรณ์ครั้งแรก
+  // โหลดไม่ได้ก็ปล่อยเงียบ ๆ ไม่ให้บังงานหลักของหน้า
+  const [recentRuns, setRecentRuns] = useState(null)
+  useEffect(() => {
+    if (hasResult) return
+    let cancelled = false
+    getForecastHistory({ page: 1, page_size: 5 })
+      .then((data) => {
+        if (!cancelled) setRecentRuns(data)
+      })
+      .catch(() => {
+        if (!cancelled) setRecentRuns(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [hasResult])
 
   // "วันนี้" = วันแรกของผลรายวัน — peak คำนวณจากชั่วโมงของวันนั้นเท่านั้น
   const firstDate = daily[0]?.date ?? null
@@ -129,24 +201,49 @@ export default function Dashboard({ preview = false }) {
     : hourly
   const peakPoint = todayHourly.reduce(
     (best, row) => (best === null || row.power_kw > best.power_kw ? row : best),
-    null,
+    null
   )
   const recommendation = hasResult
-    ? normalizeRecommendations(forecast.recommended_hours)[0] ?? null
+    ? (normalizeRecommendations(forecast.recommended_hours)[0] ?? null)
     : null
   const tomorrowEnergy = daily[1] ?? null
 
+  // รอบนี้ "มาถึง" จากการกดพยากรณ์พอดี — กราฟวาดตัวเอง + peak นับขึ้นหนึ่งครั้ง
+  const isFresh =
+    hasResult &&
+    forecast?.forecast_id != null &&
+    String(forecast.forecast_id) === String(freshId)
+  const displayedPeak = useCountUp(peakPoint ? peakPoint.power_kw : 0, isFresh)
+
+  // pill progress: กำลังผลิตสูงสุด ÷ กำลังติดตั้ง — ทั้งคู่มาจากผล API จริง (Project.md §19)
+  const peakRatioPct =
+    peakPoint &&
+    Number.isFinite(forecast?.system_capacity_kwp) &&
+    forecast.system_capacity_kwp > 0
+      ? Math.round((peakPoint.power_kw / forecast.system_capacity_kwp) * 100)
+      : null
+
+  // จังหวะการผลิตวันนี้ — จำนวนชั่วโมงที่ผลิตตั้งแต่ 50% ของ peak ของวันแรก
+  const strongHours = peakPoint
+    ? todayHourly.filter((row) => row.power_kw >= peakPoint.power_kw * 0.5)
+        .length
+    : 0
+
   return (
     <>
-      <div className="page-header">
-        <div>
-          <h1>ภาพรวมพยากรณ์</h1>
-          <p className="page-sub">
+      {/* Hero: eyebrow จากข้อมูลจริงของหน้า + หัวเรื่องใหญ่ + ภาพประกอบโรงไฟฟ้า */}
+      <header className="hero">
+        <div className="hero-copy">
+          <p className="hero-eyebrow">เขตเวลา Asia/Bangkok (UTC+7)</p>
+          <h1 className="hero-title">พยากรณ์กำลังผลิตไฟฟ้าโซลาร์เซลล์</h1>
+          <p className="hero-sub">
             ดูแนวโน้มกำลังผลิตและเลือกช่วงเวลาใช้ไฟฟ้าที่เหมาะกับแดด
           </p>
         </div>
-        <span className="page-header-meta">เขตเวลา Asia/Bangkok · UTC+7</span>
-      </div>
+        <div className="hero-art" aria-hidden="true">
+          <SolarArt />
+        </div>
+      </header>
 
       <form className="card filter-bar" onSubmit={handleSubmit}>
         <label className="field">
@@ -158,21 +255,33 @@ export default function Dashboard({ preview = false }) {
               disabled={loading || locationsError !== null}
               aria-label="จังหวัด"
             >
-              {locationsError && <option value="">โหลดรายชื่อจังหวัดไม่สำเร็จ</option>}
-              {!locationsError && locations.length === 0 && <option value="">กำลังโหลด…</option>}
+              {locationsError && (
+                <option value="">โหลดรายชื่อจังหวัดไม่สำเร็จ</option>
+              )}
+              {!locationsError && locations.length === 0 && (
+                <option value="">กำลังโหลด…</option>
+              )}
               {locations.map((location) => (
-                <option key={location.province_code} value={location.province_code}>
-                  {location.province_name_th ?? location.province ?? location.province_code}
+                <option
+                  key={location.province_code}
+                  value={location.province_code}
+                >
+                  {location.province_name_th ??
+                    location.province ??
+                    location.province_code}
                 </option>
               ))}
             </select>
-            <span className="field-suffix" aria-hidden="true">⌄</span>
+            <span className="field-suffix" aria-hidden="true"><ChevronDownIcon size={14} /></span>
           </span>
         </label>
 
         <label className="field">
-          กำลังสูงสุดของโรงอ้างอิง (kW)
+          {capabilities?.hourly_capacity_feature ? 'ขนาดระบบ (kWp)' : 'กำลังสูงสุดของโรงอ้างอิง (kW)'}
           <span className="field-control">
+            {capabilities?.hourly_capacity_feature ? (
+              <input type="number" min={capabilities.hourly_capacity_kwp_range?.[0]} max={capabilities.hourly_capacity_kwp_range?.[1]} step="0.1" value={capacityKwp} onChange={(event) => setCapacityKwp(event.target.value)} disabled={loading} aria-label="ขนาดระบบ kWp" />
+            ) : (
             <select
               value={capacityKwp}
               onChange={(event) => setCapacityKwp(Number(event.target.value))}
@@ -185,7 +294,8 @@ export default function Dashboard({ preview = false }) {
                 </option>
               ))}
             </select>
-            <span className="field-suffix" aria-hidden="true">⌄</span>
+            )}
+            {!capabilities?.hourly_capacity_feature && <span className="field-suffix" aria-hidden="true"><ChevronDownIcon size={14} /></span>}
           </span>
         </label>
 
@@ -204,22 +314,35 @@ export default function Dashboard({ preview = false }) {
                 </option>
               ))}
             </select>
-            <span className="field-suffix" aria-hidden="true">⌄</span>
+            <span className="field-suffix" aria-hidden="true">
+              <ChevronDownIcon size={14} />
+            </span>
           </span>
         </label>
 
         <button
           type="submit"
           className="button-primary"
-          disabled={loading || preview}
-          title={preview ? 'โหมดตัวอย่าง — ยังเรียกพยากรณ์จริงไม่ได้' : undefined}
+          disabled={loading || preview || !capabilities}
+          title={
+            preview ? 'โหมดตัวอย่าง — ยังเรียกพยากรณ์จริงไม่ได้' : undefined
+          }
         >
-          {loading ? 'กำลังพยากรณ์…' : preview ? 'โหมดตัวอย่าง' : 'พยากรณ์การผลิตไฟฟ้า'}
+          <span className="btn-label">
+            {loading
+              ? 'กำลังพยากรณ์…'
+              : preview
+                ? 'โหมดตัวอย่าง'
+                : 'พยากรณ์การผลิตไฟฟ้า'}
+          </span>
         </button>
       </form>
 
+      {capabilitiesError && <p role="alert" className="state-error">ไม่สามารถโหลดขนาดระบบที่โมเดลรองรับได้: {capabilitiesError}</p>}
+
       <p className="meta" style={{ margin: '0 0 14px' }}>
-        ⚠ {CAPACITY_DISCLAIMER} ขนาดระบบรองรับเฉพาะสเกลโรงอ้างอิงที่มีข้อมูลวัดจริง ไม่ใช่ nameplate kWp
+        หมายเหตุ: {capabilities?.disclaimer || CAPACITY_DISCLAIMER}{' '}
+        {capabilities?.hourly_capacity_feature ? `ขนาดระบบที่รองรับ ${capabilities.hourly_capacity_kwp_range?.[0]}–${capabilities.hourly_capacity_kwp_range?.[1]} kWp` : 'ขนาดระบบรองรับเฉพาะสเกลโรงอ้างอิงที่มีข้อมูลวัดจริง ไม่ใช่ nameplate kWp'}
       </p>
 
       {egatCapacity?.annual?.length > 0 && (() => {
@@ -243,16 +366,95 @@ export default function Dashboard({ preview = false }) {
           เกิดข้อผิดพลาด: {forecastError}
         </p>
       )}
-      {loading && <p className="state-loading">กำลังประมวลผลพยากรณ์…</p>}
-
-      {!loading && !hasResult && !forecastError && (
-        <p className="state-empty">
-          ยังไม่มีผลพยากรณ์ กรุณาเลือกจังหวัด กรอกกำลังติดตั้ง แล้วกด “พยากรณ์การผลิตไฟฟ้า”
+      {loading && !hasResult && (
+        <div className="card results-skeleton" role="status">
+          <span className="sr-only">กำลังประมวลผลพยากรณ์…</span>
+          <div className="skel-meta">
+            <Skeleton w="18%" h={12} />
+            <Skeleton w="18%" h={12} />
+            <Skeleton w="18%" h={12} />
+            <Skeleton w="18%" h={12} />
+          </div>
+          <Skeleton h={216} />
+        </div>
+      )}
+      {loading && hasResult && (
+        <p className="state-loading" role="status">
+          กำลังพยากรณ์รอบใหม่…
         </p>
       )}
 
+      {!loading && !hasResult && !forecastError && (
+        <div className="empty-layout">
+          <div className="empty-main">
+            <p className="state-empty">
+              ยังไม่มีผลพยากรณ์ เลือกจังหวัดและขนาดระบบ แล้วกด
+              “พยากรณ์การผลิตไฟฟ้า”
+            </p>
+
+            <article className="card">
+              <div className="card-header">
+                <div>
+                  <h2>เกี่ยวกับผลพยากรณ์</h2>
+                  <p className="card-sub">ข้อจำกัดที่ควรทราบก่อนใช้งาน</p>
+                </div>
+              </div>
+              <DisclaimerNote text={null} />
+              <ul className="about-list">
+                <li>
+                  โมเดลฝึกจากชุดข้อมูลโรงไฟฟ้าโซลาร์ในต่างประเทศ
+                  ยังไม่ได้ยืนยันความแม่นยำกับระบบจริงในประเทศไทย
+                </li>
+                <li>
+                  ค่าพลังงานรายวันมาจากโมเดลรายวันโดยตรง
+                  อาจไม่รวมกับกราฟรายชั่วโมงพอดี
+                </li>
+                <li>
+                  คำแนะนำช่วงเวลาใช้ไฟเป็นแนวทางวางแผน
+                  ไม่ใช่การรับประกันว่าค่าไฟจะลดลงจริง
+                </li>
+              </ul>
+            </article>
+          </div>
+
+          {Array.isArray(recentRuns?.items) && recentRuns.items.length > 0 && (
+            <aside className="card recent-runs">
+              <div className="card-header">
+                <div>
+                  <h2>รอบพยากรณ์ล่าสุด</h2>
+                  <p className="card-sub">
+                    {recentRuns.total ?? recentRuns.items.length}{' '}
+                    รายการในประวัติ
+                  </p>
+                </div>
+              </div>
+              {recentRuns.items.map((run) => (
+                <div className="recent-row" key={run.forecast_id}>
+                  <strong>{run.province ?? '-'}</strong>
+                  <span className="recent-meta">
+                    {formatRunTime(run.forecast_created_at ?? run.created_at)}
+                    {Number.isFinite(run.system_capacity_kwp)
+                      ? ` · ${run.system_capacity_kwp.toLocaleString('th-TH')} kWp`
+                      : ''}
+                  </span>
+                </div>
+              ))}
+              {typeof onOpenHistory === 'function' && (
+                <button
+                  type="button"
+                  className="button-secondary recent-more"
+                  onClick={onOpenHistory}
+                >
+                  ดูทั้งหมดในหน้าประวัติพยากรณ์
+                </button>
+              )}
+            </aside>
+          )}
+        </div>
+      )}
+
       {hasResult && (
-        <>
+        <div className="results-flow">
           {/* แถบ metadata ของผลพยากรณ์ (FR-08: แสดงแหล่งข้อมูล/เวลา/โมเดล) */}
           <div className="card meta-strip">
             <div className="meta-cell">
@@ -267,7 +469,11 @@ export default function Dashboard({ preview = false }) {
             </div>
             <div className="meta-cell">
               <small>กำลังติดตั้ง</small>
-              <strong>{forecast.system_capacity_kwp ?? '-'} kWp</strong>
+              <strong>
+                {Number.isFinite(forecast.system_capacity_kwp)
+                  ? `${forecast.system_capacity_kwp.toLocaleString('th-TH')} kWp`
+                  : '-'}
+              </strong>
             </div>
             <div className="meta-cell">
               <small>โมเดล</small>
@@ -275,113 +481,187 @@ export default function Dashboard({ preview = false }) {
             </div>
           </div>
 
-          <div className="grid-chart-side">
-            <article className="card">
-              <div className="card-header">
-                <div>
-                  <h2>กำลังผลิตรายชั่วโมง</h2>
-                  <p className="card-sub">แนวโน้มกำลังผลิตที่คาดการณ์ · kW</p>
-                </div>
-                <span className="badge">{forecastDays} วัน</span>
-              </div>
-              <HourlyChart data={hourly} />
-            </article>
-
-            <article className="card">
-              <div className="card-header">
-                <div>
-                  <h2>อ่านค่าพยากรณ์</h2>
-                  <p className="card-sub">สรุปค่าสำคัญของวันนี้</p>
-                </div>
-              </div>
-
-              <p className="side-label">กำลังผลิตสูงสุดวันนี้</p>
-              <div className="big-stat">
-                {peakPoint ? peakPoint.power_kw.toFixed(1) : '-'}
-                <span className="unit">kW</span>
-              </div>
-              <p className="side-note">กำลังผลิต ณ ชั่วโมงที่คาดว่าสูงสุด</p>
-
-              <div className="kv-row">
-                <span>เวลาสูงสุด</span>
-                <strong>{peakPoint ? timeLabel(peakPoint.time) : '-'}</strong>
-              </div>
-              <div className="kv-row">
-                <span>พลังงานวันนี้</span>
-                <strong>
-                  {daily[0] ? `${formatKwh(daily[0].energy_kwh)} kWh` : '-'}
-                </strong>
-              </div>
-              {tomorrowEnergy && (
-                <div className="kv-row">
-                  <span>พลังงานพรุ่งนี้</span>
-                  <strong>{formatKwh(tomorrowEnergy.energy_kwh)} kWh</strong>
-                </div>
-              )}
-
-              {recommendation && (
-                <div className="recommend-box">
-                  <span className="rec-icon" aria-hidden="true">☀</span>
+          {/* คอลัมน์หลัก: กราฟทั้งสอง · rail ขวา: ค่าสำคัญ + ข้อจำกัด (blueprint ของ overview) */}
+          <div className="results-grid">
+            <div className="results-main">
+              <article className="card">
+                <div className="card-header">
                   <div>
+                    <h2>กำลังผลิตรายชั่วโมง</h2>
+                    <p className="card-sub">แนวโน้มกำลังผลิตที่คาดการณ์ (kW)</p>
+                  </div>
+                  <span className="badge">{forecastDays} วัน</span>
+                </div>
+                <div className="chart-stat">
+                  <p className="side-label">กำลังผลิตสูงสุดวันนี้</p>
+                  <div className="big-stat">
+                    <span className="sr-only">
+                      {peakPoint ? `${formatKw(peakPoint.power_kw)} kW` : '-'}
+                    </span>
+                    <span aria-hidden="true">
+                      {peakPoint ? formatKw(displayedPeak) : '-'}
+                      <span className="unit">kW</span>
+                    </span>
+                  </div>
+                </div>
+                <HourlyChart data={hourly} animate={isFresh} />
+              </article>
+
+              <article className="card">
+                <div className="card-header">
+                  <div>
+                    <h2>พลังงานรายวัน</h2>
+                    <p className="card-sub">ผลจากโมเดลพยากรณ์รายวัน (kWh)</p>
+                  </div>
+                  <span className="badge">โมเดลแยก</span>
+                </div>
+
+                {daily.length > 0 ? (
+                  <>
+                    <div className="energy-today-tomorrow">
+                      <div className="energy-cell">
+                        <strong>{formatKwh(daily[0]?.energy_kwh)} kWh</strong>
+                        <small>{daily[0]?.date ?? 'วันนี้'}</small>
+                      </div>
+                      {tomorrowEnergy && (
+                        <div className="energy-cell">
+                          <strong>
+                            {formatKwh(tomorrowEnergy.energy_kwh)} kWh
+                          </strong>
+                          <small>{tomorrowEnergy.date}</small>
+                        </div>
+                      )}
+                    </div>
+                    <DailyChart data={daily} animate={isFresh} />
+                  </>
+                ) : (
+                  <p className="state-empty">
+                    ยังไม่มีข้อมูลพลังงานรายวันจาก API
+                  </p>
+                )}
+              </article>
+            </div>
+
+            <div className="results-side">
+              <article className="card">
+                <div className="card-header">
+                  <div>
+                    <h2>อ่านค่าพยากรณ์</h2>
+                    <p className="card-sub">สรุปค่าสำคัญของวันนี้</p>
+                  </div>
+                </div>
+
+                {peakRatioPct !== null && (
+                  <div className="gauge-block">
+                    <p className="side-label">
+                      กำลังผลิตสูงสุดเทียบกำลังติดตั้ง
+                    </p>
+                    <div
+                      className="gauge-pill"
+                      role="img"
+                      aria-label={`กำลังผลิตสูงสุดคิดเป็น ${peakRatioPct}% ของกำลังติดตั้ง`}
+                    >
+                      <div
+                        className="gauge-fill"
+                        style={{ width: `${Math.min(peakRatioPct, 100)}%` }}
+                      >
+                        {peakRatioPct >= 18 && (
+                          <span className="num">{peakRatioPct}%</span>
+                        )}
+                      </div>
+                      {peakRatioPct < 18 && (
+                        <span className="gauge-label-aside num">
+                          {peakRatioPct}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="kv-row">
+                  <span>เวลาสูงสุด</span>
+                  <strong>{peakPoint ? timeLabel(peakPoint.time) : '-'}</strong>
+                </div>
+                <div className="kv-row">
+                  <span>พลังงานวันนี้</span>
+                  <strong>
+                    {daily[0] ? `${formatKwh(daily[0].energy_kwh)} kWh` : '-'}
+                  </strong>
+                </div>
+                {tomorrowEnergy && (
+                  <div className="kv-row">
+                    <span>พลังงานพรุ่งนี้</span>
+                    <strong>{formatKwh(tomorrowEnergy.energy_kwh)} kWh</strong>
+                  </div>
+                )}
+
+                {strongHours > 0 && (
+                  <div className="gauge-block">
+                    <p className="side-label">จังหวะการผลิตวันนี้</p>
+                    <div
+                      className="tick-strip"
+                      role="img"
+                      aria-label={`ชั่วโมงที่กำลังผลิตตั้งแต่ 50% ของระดับสูงสุดวันนี้: ${strongHours} จาก ${todayHourly.length} ชั่วโมง`}
+                    >
+                      {todayHourly.map((row) => (
+                        <span
+                          key={row.time}
+                          className={`tick${
+                            peakPoint &&
+                            row.power_kw >= peakPoint.power_kw * 0.5
+                              ? ' on'
+                              : ''
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="side-note">
+                      แต่ละขีด = 1 ชั่วโมง · ขีดเข้ม = ผลิตตั้งแต่ 50%
+                      ของระดับสูงสุด
+                    </p>
+                  </div>
+                )}
+
+                {recommendation && (
+                  <div className="recommend-box">
                     <strong>
-                      แนะนำใช้ไฟช่วง {recommendation.start}–{recommendation.end} น.
+                      แนะนำใช้ไฟช่วง {recommendation.start}–{recommendation.end}{' '}
+                      น.
                     </strong>
                     <small>
-                      {recommendation.reason ?? 'อิงกำลังผลิตรายชั่วโมงในช่วงเดียวกัน'}
+                      {recommendation.reason ??
+                        'อิงกำลังผลิตรายชั่วโมงในช่วงเดียวกัน'}
                     </small>
                   </div>
-                </div>
-              )}
-            </article>
-          </div>
+                )}
+              </article>
 
-          <div className="grid-two">
-            <article className="card">
-              <div className="card-header">
-                <div>
-                  <h2>พลังงานรายวัน</h2>
-                  <p className="card-sub">ผลจากโมเดลพยากรณ์รายวัน · kWh</p>
-                </div>
-                <span className="badge">โมเดลแยก</span>
-              </div>
-
-              {daily.length > 0 ? (
-                <>
-                  <div className="energy-today-tomorrow">
-                    <div className="energy-cell">
-                      <strong>{formatKwh(daily[0]?.energy_kwh)} kWh</strong>
-                      <small>{daily[0]?.date ?? 'วันนี้'}</small>
-                    </div>
-                    {tomorrowEnergy && (
-                      <div className="energy-cell">
-                        <strong>{formatKwh(tomorrowEnergy.energy_kwh)} kWh</strong>
-                        <small>{tomorrowEnergy.date}</small>
-                      </div>
-                    )}
+              <article className="card">
+                <div className="card-header">
+                  <div>
+                    <h2>เกี่ยวกับผลพยากรณ์</h2>
+                    <p className="card-sub">ข้อจำกัดที่ควรทราบก่อนใช้งาน</p>
                   </div>
-                  <DailyChart data={daily} />
-                </>
-              ) : (
-                <p className="state-empty">ยังไม่มีข้อมูลพลังงานรายวันจาก API</p>
-              )}
-            </article>
-
-            <article className="card">
-              <div className="card-header">
-                <div>
-                  <h2>เกี่ยวกับผลพยากรณ์</h2>
-                  <p className="card-sub">ข้อจำกัดที่ควรทราบก่อนใช้งาน</p>
                 </div>
-              </div>
-              <DisclaimerNote text={forecast.disclaimer} />
-              <ul className="about-list">
-                <li>โมเดลฝึกจากชุดข้อมูลโรงไฟฟ้าโซลาร์ในต่างประเทศ ยังไม่ได้ยืนยันความแม่นยำกับระบบจริงในประเทศไทย</li>
-                <li>ค่าพลังงานรายวันมาจากโมเดลรายวันโดยตรง อาจไม่รวมกับกราฟรายชั่วโมงพอดี</li>
-                <li>คำแนะนำช่วงเวลาใช้ไฟเป็นแนวทางวางแผน ไม่ใช่การรับประกันว่าค่าไฟจะลดลงจริง</li>
-              </ul>
-            </article>
+                <DisclaimerNote text={forecast.disclaimer} />
+                <ul className="about-list">
+                  <li>
+                    โมเดลฝึกจากชุดข้อมูลโรงไฟฟ้าโซลาร์ในต่างประเทศ
+                    ยังไม่ได้ยืนยันความแม่นยำกับระบบจริงในประเทศไทย
+                  </li>
+                  <li>
+                    ค่าพลังงานรายวันมาจากโมเดลรายวันโดยตรง
+                    อาจไม่รวมกับกราฟรายชั่วโมงพอดี
+                  </li>
+                  <li>
+                    คำแนะนำช่วงเวลาใช้ไฟเป็นแนวทางวางแผน
+                    ไม่ใช่การรับประกันว่าค่าไฟจะลดลงจริง
+                  </li>
+                </ul>
+              </article>
+            </div>
           </div>
-        </>
+        </div>
       )}
     </>
   )

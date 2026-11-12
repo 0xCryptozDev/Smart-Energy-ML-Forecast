@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getModelMetrics } from '../services/api.js'
+import { Skeleton } from '../components/Skeleton.jsx'
 
 /** จัดรูปเลข metric (แสดง - ถ้าไม่ใช่ตัวเลข) */
 function formatMetric(value) {
@@ -105,11 +106,11 @@ function MetricsTable({ rows }) {
     <table className="metrics-table">
       <thead>
         <tr>
-          <th>โมเดล</th>
-          <th>MAE</th>
-          <th>RMSE</th>
-          <th>R²</th>
-          {hasNmae && <th>nMAE</th>}
+          <th scope="col">โมเดล</th>
+          <th scope="col">MAE</th>
+          <th scope="col">RMSE</th>
+          <th scope="col">R²</th>
+          {hasNmae && <th scope="col">nMAE</th>}
         </tr>
       </thead>
       <tbody>
@@ -182,7 +183,20 @@ export default function ModelEvaluation() {
         </article>
       </div>
 
-      {loading && <p className="state-loading">กำลังโหลดผลประเมินโมเดล…</p>}
+      {loading && (
+        <div className="card" role="status" style={{ maxWidth: 760 }}>
+          <span className="sr-only">กำลังโหลดผลประเมินโมเดล…</span>
+          <Skeleton w={220} h={16} style={{ marginBottom: 14 }} />
+          {[0, 1, 2, 3].map((row) => (
+            <div className="skel-row" key={row}>
+              <Skeleton w="30%" />
+              <Skeleton w="14%" />
+              <Skeleton w="14%" />
+              <Skeleton w="10%" />
+            </div>
+          ))}
+        </div>
+      )}
       {error && (
         <p role="alert" className="state-error">
           โหลดผลประเมินไม่สำเร็จ: {error}
@@ -226,12 +240,12 @@ export default function ModelEvaluation() {
                   <table className="metrics-table">
                     <thead>
                       <tr>
-                        <th>โมเดล</th>
-                        <th>เงื่อนไข</th>
-                        <th>MAE</th>
-                        <th>RMSE</th>
-                        <th>R²</th>
-                        <th>nMAE</th>
+                        <th scope="col">โมเดล</th>
+                        <th scope="col">เงื่อนไข</th>
+                        <th scope="col">MAE</th>
+                        <th scope="col">RMSE</th>
+                        <th scope="col">R²</th>
+                        <th scope="col">nMAE</th>
                       </tr>
                     </thead>
                     <tbody>

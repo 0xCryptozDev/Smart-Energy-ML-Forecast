@@ -7,14 +7,16 @@ from pathlib import Path
 from app.main import app
 from app.services.forecasting import ForecastingService
 
+ARTIFACTS_DIR = Path(__file__).resolve().parents[2] / "ml" / "artifacts"
+
 
 def test_capacity_artifact_is_preferred_and_matches_schema():
-    service = ForecastingService("ml/artifacts")
+    service = ForecastingService(str(ARTIFACTS_DIR))
     service.load_models()
     assert service.hourly.model_version == "random-forest-cap-v1"
     assert service.hourly.metadata["capacity_feature"] is True
     assert service.hourly.metadata["trained_capacity_kwp_range"] == [29.45, 384.12]
-    schema = json.loads(Path("ml/artifacts/feature_schema_capacity.json").read_text())
+    schema = json.loads((ARTIFACTS_DIR / "feature_schema_capacity.json").read_text())
     assert list(service.hourly.feature_names) == schema
 
 
@@ -33,7 +35,7 @@ def test_capacity_request_uses_feature_and_rejects_outside_range(api, monkeypatc
 
 def test_real_artifact_predicts_and_records_version_and_capacity(api):
     client = api["client"]
-    service = ForecastingService("ml/artifacts")
+    service = ForecastingService(str(ARTIFACTS_DIR))
     service.load_models()
     app.state.forecasting = service
     capabilities = client.get("/api/v1/models/capabilities")

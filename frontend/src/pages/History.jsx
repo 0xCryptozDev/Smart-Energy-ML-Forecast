@@ -3,6 +3,8 @@ import { getForecast, getForecastHistory } from '../services/api.js'
 import HourlyChart from '../components/HourlyChart.jsx'
 import DailyChart from '../components/DailyChart.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
+import { Skeleton } from '../components/Skeleton.jsx'
+import { ChevronDownIcon } from '../components/Icons.jsx'
 
 const PAGE_SIZE = 10
 
@@ -19,13 +21,18 @@ function formatDateTime(iso) {
 }
 
 function formatNumber(value) {
-  return Number.isFinite(value) ? value.toFixed(1) : '-'
+  return Number.isFinite(value)
+    ? value.toLocaleString('th-TH', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })
+    : '-'
 }
 
 function peakKwOf(hourly) {
   const peak = (hourly ?? []).reduce(
     (best, row) => (best === null || row.power_kw > best.power_kw ? row : best),
-    null,
+    null
   )
   return peak ? peak.power_kw : null
 }
@@ -87,7 +94,9 @@ export default function History() {
 
   const provinces = useMemo(() => {
     const names = new Set(
-      items.map((item) => item.province).filter((name) => typeof name === 'string'),
+      items
+        .map((item) => item.province)
+        .filter((name) => typeof name === 'string')
     )
     return [...names]
   }, [items])
@@ -97,7 +106,11 @@ export default function History() {
     return items.filter((item) => {
       if (provinceFilter && item.province !== provinceFilter) return false
       if (!keyword) return true
-      const haystack = [item.forecast_id, item.province, item.created_at ?? item.forecast_created_at]
+      const haystack = [
+        item.forecast_id,
+        item.province,
+        item.created_at ?? item.forecast_created_at,
+      ]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
@@ -106,9 +119,11 @@ export default function History() {
   }, [items, search, provinceFilter])
 
   const selected = items.find((item) => item.forecast_id === selectedId)
-  const totalPages = total !== null ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : null
+  const totalPages =
+    total !== null ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : null
   const canPrev = page > 1
-  const canNext = totalPages !== null ? page < totalPages : items.length === PAGE_SIZE
+  const canNext =
+    totalPages !== null ? page < totalPages : items.length === PAGE_SIZE
 
   return (
     <>
@@ -150,41 +165,86 @@ export default function History() {
                 </option>
               ))}
             </select>
-            <span className="field-suffix" aria-hidden="true">⌄</span>
+            <span className="field-suffix" aria-hidden="true">
+              <ChevronDownIcon size={14} />
+            </span>
           </span>
         </label>
       </div>
 
-      {loading && <p className="state-loading">กำลังโหลดประวัติ…</p>}
+      {loading && (
+        <div
+          className="card"
+          role="status"
+          style={{ padding: '4px var(--card-pad)' }}
+        >
+          <span className="sr-only">กำลังโหลดประวัติ…</span>
+          <div className="skel-row" style={{ borderTop: 'none' }}>
+            <Skeleton w="24%" h={12} />
+            <Skeleton w="16%" h={12} />
+            <Skeleton w="12%" h={12} />
+            <Skeleton w="18%" h={12} />
+          </div>
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <div className="skel-row" key={row}>
+              <Skeleton w="22%" />
+              <Skeleton w="18%" />
+              <Skeleton w="10%" />
+              <Skeleton w="16%" />
+            </div>
+          ))}
+        </div>
+      )}
       {error && (
         <p role="alert" className="state-error">
           โหลดประวัติไม่สำเร็จ: {error}
         </p>
       )}
       {!loading && !error && items.length === 0 && (
-        <p className="state-empty">ยังไม่มีข้อมูล — จะแสดงผลเมื่อเชื่อมต่อ API ประวัติการพยากรณ์แล้ว</p>
+        <p className="state-empty">
+          ยังไม่มีข้อมูล — จะแสดงผลเมื่อเชื่อมต่อ API ประวัติการพยากรณ์แล้ว
+        </p>
       )}
 
       {items.length > 0 && (
         <div className="history-layout">
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
             <table className="history-table">
+              <caption className="sr-only">
+                ประวัติการพยากรณ์ทั้งหมด เลือกแถวเพื่อเปิดรายละเอียด
+              </caption>
               <thead>
                 <tr>
-                  <th>วันที่พยากรณ์</th>
-                  <th>จังหวัด</th>
-                  <th>กำลังติดตั้ง (kWp)</th>
-                  <th>โมเดล</th>
+                  <th scope="col">วันที่พยากรณ์</th>
+                  <th scope="col">จังหวัด</th>
+                  <th scope="col">กำลังติดตั้ง (kWp)</th>
+                  <th scope="col">โมเดล</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((item) => (
                   <tr
                     key={item.forecast_id}
-                    className={selectedId === item.forecast_id ? 'row-selected' : ''}
+                    tabIndex={0}
+                    aria-current={
+                      selectedId === item.forecast_id ? 'true' : undefined
+                    }
+                    className={
+                      selectedId === item.forecast_id ? 'row-selected' : ''
+                    }
                     onClick={() => selectItem(item.forecast_id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        selectItem(item.forecast_id)
+                      }
+                    }}
                   >
-                    <td>{formatDateTime(item.forecast_created_at ?? item.created_at)}</td>
+                    <td>
+                      {formatDateTime(
+                        item.forecast_created_at ?? item.created_at
+                      )}
+                    </td>
                     <td>{item.province ?? '-'}</td>
                     <td>{formatNumber(item.system_capacity_kwp)}</td>
                     <td>{item.model_version ?? '-'}</td>
@@ -192,7 +252,7 @@ export default function History() {
                 ))}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={4} style={{ color: '#7b8794' }}>
+                    <td colSpan={4} className="empty-cell">
                       ไม่พบรายการที่ตรงกับเงื่อนไข
                     </td>
                   </tr>
@@ -201,14 +261,24 @@ export default function History() {
             </table>
 
             <div className="pagination" style={{ padding: '0 12px 12px' }}>
-              <button type="button" disabled={!canPrev} onClick={() => setPage((p) => p - 1)}>
+              <button
+                type="button"
+                className="button-secondary"
+                disabled={!canPrev}
+                onClick={() => setPage((p) => p - 1)}
+              >
                 ก่อนหน้า
               </button>
               <span className="pagination-info">
                 หน้า {page}
                 {totalPages !== null ? ` / ${totalPages}` : ''}
               </span>
-              <button type="button" disabled={!canNext} onClick={() => setPage((p) => p + 1)}>
+              <button
+                type="button"
+                className="button-secondary"
+                disabled={!canNext}
+                onClick={() => setPage((p) => p + 1)}
+              >
                 ถัดไป
               </button>
             </div>
@@ -227,12 +297,16 @@ export default function History() {
                 <p className="detail-sub">
                   {selected?.forecast_id
                     ? `${selected.forecast_id} · ${formatDateTime(
-                        selected.forecast_created_at ?? selected.created_at,
+                        selected.forecast_created_at ?? selected.created_at
                       )}`
                     : selectedId}
                 </p>
 
-                {detailLoading && <p className="state-loading">กำลังโหลดรายละเอียด…</p>}
+                {detailLoading && (
+                  <p className="state-loading" role="status">
+                    กำลังโหลดรายละเอียด…
+                  </p>
+                )}
                 {detailError && (
                   <p role="alert" className="state-error">
                     โหลดรายละเอียดไม่สำเร็จ: {detailError}
@@ -240,20 +314,22 @@ export default function History() {
                 )}
 
                 {detail && (
-                  <>
+                  <div className="fade-swap" key={String(selectedId)}>
                     <div className="kv-row">
                       <span>จังหวัด</span>
                       <strong>{detail.province ?? '-'}</strong>
                     </div>
                     <div className="kv-row">
                       <span>กำลังติดตั้ง</span>
-                      <strong>{formatNumber(detail.system_capacity_kwp)} kWp</strong>
+                      <strong>
+                        {formatNumber(detail.system_capacity_kwp)} kWp
+                      </strong>
                     </div>
                     <div className="kv-row">
                       <span>กำลังสูงสุดรายชั่วโมง</span>
                       <strong>
                         {peakKwOf(detail.hourly) !== null
-                          ? `${peakKwOf(detail.hourly).toFixed(1)} kW`
+                          ? `${formatNumber(peakKwOf(detail.hourly))} kW`
                           : '-'}
                       </strong>
                     </div>
@@ -261,7 +337,7 @@ export default function History() {
                       <span>พลังงานรายวัน (วันแรก)</span>
                       <strong>
                         {detail.daily?.[0]
-                          ? `${Number(detail.daily[0].energy_kwh).toFixed(1)} kWh`
+                          ? `${formatNumber(Number(detail.daily[0].energy_kwh))} kWh`
                           : '-'}
                       </strong>
                     </div>
@@ -274,11 +350,15 @@ export default function History() {
                       <DisclaimerNote text={detail.disclaimer} />
                     </div>
 
-                    <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>กำลังผลิตรายชั่วโมง</h3>
+                    <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>
+                      กำลังผลิตรายชั่วโมง
+                    </h3>
                     <HourlyChart data={detail.hourly ?? []} />
-                    <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>พลังงานรายวัน</h3>
+                    <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>
+                      พลังงานรายวัน
+                    </h3>
                     <DailyChart data={detail.daily ?? []} />
-                  </>
+                  </div>
                 )}
               </>
             )}

@@ -53,6 +53,10 @@ export function getEgatCapacity() {
   return request('/reference/egat-capacity')
 }
 
+export function getModelCapabilities() {
+  return request('/models/capabilities')
+}
+
 /** POST /api/v1/forecasts — สร้างผลพยากรณ์ */
 export function postForecast(body) {
   return request('/forecasts', {
