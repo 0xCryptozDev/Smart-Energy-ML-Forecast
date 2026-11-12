@@ -7,6 +7,7 @@
 
 **เพิ่ม 6 พ.ย. 2026:** `data/raw/egat/contract_capacity_annual_2512_2568.csv` เป็นกำลังผลิตตามสัญญารายปีระดับประเทศของ กฟผ. (พ.ศ. 2512–2568, MW) ไม่ใช่การผลิตไฟฟ้าจริง ไม่แยกจังหวัดและไม่แยกโซลาร์ ใช้เป็นบริบทเท่านั้น ห้าม join กับ label จาก Kaggle หรืออ้างว่าเป็นข้อมูลฝึกของ 77 จังหวัด รายชื่อ 77 จังหวัดเป็นเพียงข้อมูลพิกัดสำหรับเรียกอากาศ
 
+
 - ดาวน์โหลดเองจาก: https://www.kaggle.com/datasets/anikannal/solar-power-generation-data ไปไว้ที่ `data/raw/kaggle/` (ดู `data/README.md`) — **ครบแล้ว ณ ตอนนี้** อยู่ที่ `data/raw/Solar_Power_Generation_Data/`
 - โรงไฟฟ้าโซลาร์ 2 แห่งในอินเดีย — generation data + weather sensor data
 - ช่วงข้อมูลทั้ง 4 ไฟล์: **2020-05-15 ถึง 2020-06-17 (34 วัน)** — สั้น ต้องระบุในข้อจำกัดโมเดล
@@ -74,3 +75,27 @@
 
 ---
 อิงจาก `Project.md` §5.1, §5.3, §18, §19 · ตัวเลขทั้งหมดตรวจซ้ำได้ด้วย `python ml/scripts/audit_data.py data/raw`
+
+
+## 7. UNISOLAR — ชุดข้อมูลเฟสใหม่ (capacity เป็น feature จริง)
+
+> เพิ่ม 2026-11-06 ตามแผน `docs/next-phase.md` · ผู้ทำ: ฆนาการ (A) · **สถานะ: ฝึกจากชุดเต็มแล้ว (25 ระบบ) — artifact `hourly_capacity_model.joblib` (random-forest-cap-v1)**
+
+- **คืออะไร:** 42 ระบบ PV ใน 5 วิทยาเขตของ La Trobe University, **ออสเตรเลีย** · generation 15-min (ม.ค. 2020–เม.ย. 2022) + GHI รายชั่วโมง + weather 15-min + **metadata kWp รายระบบ (มีจริง 25/42 ระบบ, ช่วง 21.4–539.8 kWp)**
+- **สิทธิ์:** CC BY-NC-SA 4.0 (Kaggle page) — ใช้เพื่อการศึกษาได้ ต้องอ้างอิงแหล่ง · ไม่ใช่ไทย → คง disclaimer §6.3
+- **ตรวจจากตัวอย่างจริง** (github.com/CDAC-lab/UNISOLAR): โครงสร้าง 5 CSV ตรงตามนี้ —
+
+| ไฟล์ | เนื้อหา | หมายเหตุ |
+|---|---|---|
+| `Solar_Site_Details.csv` | kWp, แผง, inverter, พิกัด lat/lon ต่อ site | kWp ว่าง 17/42 ระบบ — ใช้เฉพาะ 25 ระบบที่มี |
+| `Solar_Generation_sub.csv` | generation 15-min ต่อ site (kW) | มีค่าว่าง/หลุดช่วง — dropna ตอนเตรียม |
+| `Weather_data_sub.csv` | temp/RH/wind 15-min ต่อ campus | ระดับ campus (สถานีใกล้สุด) ไม่ใช่ต่อ site |
+| `Solar_Irradiance.csv` | GHI (W/m²) + CloudOpacity รายชั่วโมง ต่อ campus | **Timestamp เป็น UTC** — ต้องแปลง (offset 10 ชม. คงที่, ไม่จัดการ DST) |
+| `Monthly_Summary_Solar.csv` | สรุปรายเดือน | ไม่ใช้ฝึก |
+
+- **สคริปต์:** `ml/scripts/prepare_unisolar.py` (join ทุกอย่างรายชั่วโมงระดับ site + `capacity_kwp` เป็น feature) → `train_hourly_capacity.py` (RF/XGB, มี `capacity_kwp` ใน schema, holdout ระดับ site, MAE แยกระบบ + normalized per kWp)
+- **ผลฝึกจากชุดเต็ม (2026-11-06):** 25 ระบบ (campus Bundoora) · 102,784 แถวรายชั่วโมง · split ตามเวลา 60/20/20 + holdout site ไม่เคยฝึก [21, 27, 34, 37]
+  - โมเดลที่เลือก: **Random Forest** (`random-forest-cap-v1`) — val MAE 1.6 kW vs baseline 3.1 kW
+  - test (ระบบที่ฝึก, ช่วงเวลาใหม่): MAE 1.15 kW · R² 0.731
+  - **ระบบไม่เคยฝึก (holdout site): MAE 2.38 kW · R² 0.415** — generalize ได้ระดับปานกลาง, site 27 (ขนาดต่างจาก train มาก) แย่สุด (MAE 12.84 kW) → API ต้อง จำกัด kWp ในช่วงฝึก + แสดง uncertainty (รายละเอียดใน `ml/artifacts/evaluation_report_capacity.json`)
+- **สิ่งที่ทำแล้ว:** ดาวน์โหลดชุดเต็มจาก Kaggle (ต้องมี `kaggle.json`) — หมายเหตุ: ชุดเต็มไม่มีไฟล์ GHI ใน zip จึงใช้ GHI จาก GitHub ตัวอย่างของโปรเจกต์เดียวกัน (ครอบคลุมช่วง 2019-12–2022-05 ตรงกัน)

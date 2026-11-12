@@ -1,0 +1,63 @@
+{
+  "features": [
+    "ghi_wm2",
+    "temperature_2m_c",
+    "relative_humidity_pct",
+    "wind_speed_kmh",
+    "cloud_cover_pct",
+    "capacity_kwp",
+    "hour_sin",
+    "hour_cos",
+    "day_sin",
+    "day_cos"
+  ],
+  "label": "power_kw",
+  "rows_hourly": 102784,
+  "sites": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40
+  ],
+  "n_sites": 25,
+  "capacity_kwp_range": [
+    21.39,
+    539.8
+  ],
+  "time_range_local": [
+    "2020-01-08 09:00:00",
+    "2021-06-29 17:00:00"
+  ],
+  "utc_offset_used": 10,
+  "limitations": [
+    "offset เวลาคงที่ UTC+10 ไม่ได้จัดการ DST (AEDT UTC+11 พ.ย.-เม.ย.) — GHI อาจเพี้ยน 1 ชม. ช่วง DST",
+    "GHI ระดับ campus ใช้ร่วมทุก site ใน campus เดียวกัน",
+    "weather ระดับ campus จากสถานีใกล้ที่สุด (ตามเอกสาร UNISOLAR)"
+  ],
+  "provenance": {
+    "dataset": "UNISOLAR — La Trobe University, Australia (42 PV sites, 5 campuses)",
+    "license": "CC BY-NC-SA 4.0 (Kaggle page) — ใช้เพื่อการศึกษา อ้างอิงแหล่งที่มา",
+    "source": "https://www.kaggle.com/datasets/cdaclab/unisolar (ตัวอย่างย่อย: github.com/CDAC-lab/UNISOLAR)"
+  }
+}

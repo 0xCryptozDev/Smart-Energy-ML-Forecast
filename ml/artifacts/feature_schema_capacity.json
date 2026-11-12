@@ -1,0 +1,12 @@
+[
+  "ghi_wm2",
+  "temperature_2m_c",
+  "relative_humidity_pct",
+  "wind_speed_kmh",
+  "cloud_cover_pct",
+  "capacity_kwp",
+  "hour_sin",
+  "hour_cos",
+  "day_sin",
+  "day_cos"
+]
