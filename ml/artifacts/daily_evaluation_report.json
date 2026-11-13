@@ -1,118 +1,167 @@
 {
-  "task": "daily_energy_kwh",
+  "task": "daily_energy_kwh_capacity_feature",
   "selected_model": "xgboost",
-  "model_version": "daily-xgboost-v1",
+  "model_version": "daily-xgboost-capacity-v1",
   "validation_mae": {
-    "random_forest": 20458.4141683865,
-    "xgboost": 14951.065325157437
+    "random_forest": 6.709,
+    "xgboost": 6.403
   },
-  "validation_baseline_mae": 26934.72933889181,
+  "validation_baseline_mae": 33.781,
   "test": {
-    "baseline": {
-      "rows": 9,
-      "mae": 19148.379567527507,
-      "rmse": 22443.41728252428,
-      "r2": 0.3388692394823837,
-      "nmae_mean": 0.14705319838180586
-    },
     "random_forest": {
-      "rows": 9,
-      "mae": 16894.555220995117,
-      "rmse": 19906.311469161137,
-      "r2": 0.4798950515269138,
-      "nmae_mean": 0.12974457560359304
+      "mae": 7.079,
+      "rmse": 11.377,
+      "r2": 0.9679,
+      "nmae": 0.1187
     },
     "xgboost": {
-      "rows": 9,
-      "mae": 10090.01653479975,
-      "rmse": 14362.324731946745,
-      "r2": 0.7292559759892364,
-      "nmae_mean": 0.07748797739960392
+      "mae": 5.519,
+      "rmse": 9.62,
+      "r2": 0.9771,
+      "nmae": 0.0926
+    },
+    "baseline_capacity_yield": {
+      "mae": 51.793,
+      "rmse": 76.492,
+      "r2": -0.4491,
+      "nmae": 0.8688
+    }
+  },
+  "results": {
+    "random_forest": {
+      "test": {
+        "mae": 7.079,
+        "rmse": 11.377,
+        "r2": 0.9679,
+        "nmae": 0.1187
+      },
+      "test_unseen_sites": {
+        "mae": 8.079,
+        "rmse": 14.03,
+        "r2": 0.9716,
+        "nmae": 0.1237
+      }
+    },
+    "xgboost": {
+      "test": {
+        "mae": 5.519,
+        "rmse": 9.62,
+        "r2": 0.9771,
+        "nmae": 0.0926
+      },
+      "test_unseen_sites": {
+        "mae": 8.138,
+        "rmse": 14.696,
+        "r2": 0.9689,
+        "nmae": 0.1246
+      }
+    },
+    "baseline_capacity_yield": {
+      "test": {
+        "mae": 51.793,
+        "rmse": 76.492,
+        "r2": -0.4491,
+        "nmae": 0.8688
+      },
+      "test_unseen_sites": {
+        "mae": 111.674,
+        "rmse": 203.206,
+        "r2": -4.9478,
+        "nmae": 1.7094
+      }
     }
   },
   "parameters": {
     "random_forest": {
-      "n_estimators": 200,
-      "max_depth": null,
-      "min_samples_leaf": 3,
-      "n_jobs": 1,
-      "random_state": 42
+      "n_estimators": 300,
+      "max_depth": 14,
+      "min_samples_leaf": 1,
+      "random_state": 42,
+      "n_jobs": -1
     },
     "xgboost": {
-      "n_estimators": 300,
-      "max_depth": 3,
+      "n_estimators": 600,
+      "max_depth": 6,
       "learning_rate": 0.05,
-      "objective": "reg:squarederror",
-      "n_jobs": 1,
-      "random_state": 42
+      "random_state": 42,
+      "n_jobs": -1,
+      "verbosity": 0,
+      "objective": "reg:squarederror"
     }
   },
+  "features": [
+    "ghi_daylight_mean_wm2",
+    "ghi_daylight_max_wm2",
+    "temperature_daylight_mean_c",
+    "temperature_daylight_min_c",
+    "temperature_daylight_max_c",
+    "relative_humidity_daylight_mean_pct",
+    "wind_speed_daylight_mean_kmh",
+    "cloud_cover_daylight_mean_pct",
+    "capacity_kwp",
+    "day_sin",
+    "day_cos"
+  ],
+  "holdout_sites": [
+    21,
+    27,
+    34,
+    37
+  ],
   "metadata": {
     "target": "energy_kwh",
-    "target_unit": "kWh",
-    "preprocessing_version": "daily-weather-v1",
-    "dataset_sha256": "8513c336fba7bf729a5b14fe264f62d9f603b0ae55368a705bc01faf61a0216c",
-    "label_definition": "Measured AC_POWER (A1 kW assumption) integrated over 96 complete 15-min slots",
-    "timezone_train": "Asia/Kolkata",
-    "inference_timezone": "local civil timezone of forecast location",
-    "weather_source_train": "Kaggle observed sensors; perfect-weather proxy, not historical forecasts",
-    "weather_source_inference": "Open-Meteo hourly shortwave_radiation (W/m2), temperature_2m (C)",
-    "reference_plant_ids": [
-      4135001,
-      4136001
+    "target_unit": "kWh/day (sum of measured hourly mean power over the recorded production window)",
+    "capacity_feature": true,
+    "trained_capacity_kwp_range": [
+      29.45,
+      384.12
     ],
-    "capacity_limitation": "Reference plant only; no known nameplate kWp, no scaling or household claims",
-    "feature_availability": "Aggregate complete target-day WEATHER FORECAST issued before day start; never measured target-day power",
-    "trained_at": "2026-10-27T07:05:45.299866+00:00",
-    "disclaimer": "ผลเป็นการประมาณเชิงทดลองจากโรงไฟฟ้าอ้างอิงในอินเดียเพียง 34 วัน การประเมินใช้ข้อมูลอากาศที่วัดจริงแทนพยากรณ์ที่ออกล่วงหน้า ยังไม่ยืนยันความแม่นยำในประเทศไทยหรือระบบตามขนาด kWp ที่ผู้ใช้กรอก ผลรายชั่วโมงและรายวันมาจากคนละโมเดลจึงอาจรวมกันไม่พอดี",
-    "validation_beats_baseline": true,
+    "holdout_sites": [
+      21,
+      27,
+      34,
+      37
+    ],
+    "weather_source_train": "UNISOLAR measured campus weather and satellite GHI",
+    "weather_source_inference": "Open-Meteo forecast weather",
+    "daily_window_local": "05:00-20:00; training days require >=10 rows and coverage through 08:00-17:00",
+    "provenance": {
+      "dataset": "UNISOLAR — La Trobe University, Australia",
+      "license": "CC BY-NC-SA 4.0 (education/non-commercial)",
+      "source": "https://www.kaggle.com/datasets/cdaclab/unisolar"
+    },
+    "disclaimer": "โมเดลรายชั่วโมงและรายวันฝึกจาก UNISOLAR ประเทศออสเตรเลียและรับขนาดระบบ kWp จริง ผ่านการทดสอบแบบแยกเวลาและระบบที่ไม่เคยฝึก แต่ยังไม่ยืนยันความแม่นยำกับระบบจริงในประเทศไทย",
+    "trained_at": "2026-11-13T03:55:10.435079+00:00",
     "library_versions": {
-      "python": "3.13.11",
-      "scikit-learn": "1.8.0",
+      "python": "3.12.16",
+      "scikit-learn": "1.9.1",
       "xgboost": "3.4.1",
-      "pandas": "2.2.3",
-      "joblib": "1.5.3"
+      "pandas": "3.1.1",
+      "joblib": "1.6.0"
     },
     "split": {
       "train": {
-        "rows": 18,
+        "rows": 3131,
         "dates": [
-          "2020-05-16",
-          "2020-05-17",
-          "2020-05-18",
-          "2020-05-24",
-          "2020-05-30",
-          "2020-05-31",
-          "2020-06-01",
-          "2020-06-02",
-          "2020-06-04",
-          "2020-06-05",
-          "2020-06-06",
-          "2020-06-07",
-          "2020-06-08"
+          "2020-03-17",
+          "2021-01-02"
         ]
       },
       "validation": {
-        "rows": 8,
+        "rows": 1643,
         "dates": [
-          "2020-06-09",
-          "2020-06-10",
-          "2020-06-11",
-          "2020-06-12"
+          "2021-01-03",
+          "2021-03-28"
         ]
       },
       "test": {
-        "rows": 9,
+        "rows": 1225,
         "dates": [
-          "2020-06-13",
-          "2020-06-14",
-          "2020-06-15",
-          "2020-06-16",
-          "2020-06-17"
+          "2021-03-29",
+          "2021-06-29"
         ]
       }
     }
   },
-  "daily_artifact_sha256": "a6f31098ddc39118e833868acb5f971d58bd004bab47e8dc268be358276e530a",
-  "dataset_sha256": "8513c336fba7bf729a5b14fe264f62d9f603b0ae55368a705bc01faf61a0216c"
+  "dataset_sha256": "f91c90d17a0f504a62195ddbca99a5579e138dadcc92946db29b6b236071b5c4"
 }

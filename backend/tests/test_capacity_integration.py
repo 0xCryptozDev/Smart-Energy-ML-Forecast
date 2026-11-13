@@ -41,11 +41,14 @@ def test_real_artifact_predicts_and_records_version_and_capacity(api):
     capabilities = client.get("/api/v1/models/capabilities")
     assert capabilities.status_code == 200
     assert capabilities.json()["hourly_capacity_kwp_range"] == [29.45, 384.12]
-    assert capabilities.json()["daily_capacity_feature"] is False
+    assert capabilities.json()["daily_capacity_feature"] is True
+    assert capabilities.json()["daily_model_version"].endswith("capacity-v1")
     response = client.post("/api/v1/forecasts", json={"province_code": "10", "system_capacity_kwp": 100.0, "forecast_days": 1})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["model_version"].startswith("random-forest-cap-v1|")
+    assert body["model_version"].endswith("capacity-v1")
+    assert all(0 <= row["energy_kwh"] < 1000 for row in body["daily"])
     assert "ออสเตรเลีย" in body["disclaimer"]
     saved = client.get(f"/api/v1/forecasts/{body['forecast_id']}")
     assert saved.status_code == 200

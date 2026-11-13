@@ -137,6 +137,8 @@ def _response_disclaimer(http_request: Request) -> str:
     service: ForecastingService | None = getattr(http_request.app.state, "forecasting", None)
     if service is not None and service.hourly is not None:
         metadata_disclaimer = service.hourly.metadata.get("disclaimer")
+        if service.daily is not None:
+            metadata_disclaimer = service.daily.metadata.get("disclaimer") or metadata_disclaimer
         if metadata_disclaimer:
             return str(metadata_disclaimer)
         if service.hourly.metadata.get("capacity_feature"):
@@ -169,6 +171,16 @@ def _validate_capacity_against_metadata(service: ForecastingService, capacity_kw
             raise HTTPException(status_code=503, detail="Capacity model metadata has an invalid range")
         if not lower <= capacity_kwp <= upper:
             raise HTTPException(status_code=422, detail=f"system_capacity_kwp must be within the trained range {lower}–{upper} kWp")
+        if service.daily is not None and "capacity_kwp" in service.daily.feature_names:
+            daily_range = service.daily.metadata.get("trained_capacity_kwp_range")
+            if not isinstance(daily_range, (list, tuple)) or len(daily_range) != 2:
+                raise HTTPException(status_code=503, detail="Daily capacity model metadata is incomplete")
+            daily_lower, daily_upper = map(float, daily_range)
+            if not daily_lower <= capacity_kwp <= daily_upper:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"system_capacity_kwp must be within the daily trained range {daily_lower}–{daily_upper} kWp",
+                )
         return
     supported = metadata.get("supported_capacity_kwp")
     if supported:

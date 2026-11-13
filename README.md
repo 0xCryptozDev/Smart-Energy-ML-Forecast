@@ -79,7 +79,12 @@ uvicorn app.main:app --reload
 pip install -r requirements.txt
 python scripts/prepare_data.py --input ../data/raw --output ../data/processed
 python scripts/train_hourly.py --input ../data/processed --output artifacts
+python scripts/train_hourly_capacity.py --input ../data/processed --output artifacts
+python scripts/train_daily_capacity.py --input ../data/processed --output artifacts
 ```
+
+สำหรับวันนำเสนอ ดูขั้นตอนเดโมและประเด็นอธิบายที่
+[docs/presentation-demo.md](docs/presentation-demo.md)
 
 ## การดึงข้อมูล
 

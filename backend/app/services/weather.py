@@ -82,6 +82,19 @@ CONFIRMED_DAILY_AGGREGATIONS: dict[str, tuple[str, str]] = {
     "temperature_mean_c": ("temperature_2m", "mean"),
     "temperature_min_c": ("temperature_2m", "min"),
     "temperature_max_c": ("temperature_2m", "max"),
+    "ghi_mean_wm2": ("shortwave_radiation", "mean"),
+    "ghi_max_wm2": ("shortwave_radiation", "max"),
+    "relative_humidity_mean_pct": ("relative_humidity_2m", "mean"),
+    "wind_speed_mean_kmh": ("wind_speed_10m", "mean"),
+    "cloud_cover_mean_pct": ("cloud_cover", "mean"),
+    "ghi_daylight_mean_wm2": ("shortwave_radiation", "daylight_mean"),
+    "ghi_daylight_max_wm2": ("shortwave_radiation", "daylight_max"),
+    "temperature_daylight_mean_c": ("temperature_2m", "daylight_mean"),
+    "temperature_daylight_min_c": ("temperature_2m", "daylight_min"),
+    "temperature_daylight_max_c": ("temperature_2m", "daylight_max"),
+    "relative_humidity_daylight_mean_pct": ("relative_humidity_2m", "daylight_mean"),
+    "wind_speed_daylight_mean_kmh": ("wind_speed_10m", "daylight_mean"),
+    "cloud_cover_daylight_mean_pct": ("cloud_cover", "daylight_mean"),
 }
 
 # แมป feature รายชั่วโมง → ตัวแปร Open-Meteo (ใช้โดย _resolve_hourly_feature)
@@ -173,7 +186,9 @@ async def fetch_hourly_forecast(
         "longitude": longitude,
         "hourly": ",".join(HOURLY_VARIABLES),
         "forecast_days": forecast_days,
-        "timezone": "UTC",  # ดึงเป็น UTC แล้วค่อยแปลงเป็น Asia/Bangkok ตอนแสดงผล
+        # ขอวันปฏิทินท้องถิ่นโดยตรง เพื่อให้ daily model ได้ 24 ชั่วโมงเต็มวัน
+        # และ forecast_days=1 คืน daily prediction เพียงหนึ่งวันตามที่ผู้ใช้ขอ
+        "timezone": "Asia/Bangkok",
     }
     timeout = httpx.Timeout(DEFAULT_TIMEOUT_SECONDS)
     try:
@@ -235,7 +250,13 @@ def _payload_hourly_frame(payload: dict[str, Any]) -> pd.DataFrame:
     if not times:
         raise WeatherServiceError("weather data incomplete: missing hourly time column")
 
-    frame = pd.DataFrame({"time": pd.to_datetime(times, utc=True)})
+    parsed = pd.to_datetime(times)
+    if getattr(parsed, "tz", None) is None:
+        offset_seconds = int((payload or {}).get("utc_offset_seconds") or 0)
+        parsed = (parsed - pd.Timedelta(seconds=offset_seconds)).tz_localize("UTC")
+    else:
+        parsed = parsed.tz_convert("UTC")
+    frame = pd.DataFrame({"time": parsed})
     for variable in HOURLY_VARIABLES:
         values = hourly.get(variable)
         if values is None or len(values) != len(frame):
@@ -333,7 +354,7 @@ def build_feature_data(
     daily_frame = pd.DataFrame(index=sorted_days)
     for name in daily_feature_names:
         daily_frame[name] = _aggregate_daily_feature(
-            name, frame, bangkok_time, day_keys, sorted_days, plant_id
+            name, frame, bangkok_time, day_keys, sorted_days, plant_id, capacity_kwp
         )
 
     if hourly_frame.empty or daily_frame.empty:
@@ -353,6 +374,7 @@ def _aggregate_daily_feature(
     day_keys: list,
     sorted_days: list,
     plant_id: float | None,
+    capacity_kwp: float | None,
 ) -> pd.Series:
     """หาค่า feature รายวัน 1 คอลัมน์ (1 แถวต่อวัน) ตาม schema จริงของ artifact ทีม B
 
@@ -371,7 +393,13 @@ def _aggregate_daily_feature(
                 f"(daily feature '{name}') missing from payload"
             )
         source = frame[base]
-        grouped = source.groupby(day_keys)
+        source_days = day_keys
+        if agg.startswith("daylight_"):
+            daylight = bangkok_time.dt.hour.between(5, 20)
+            source = source[daylight]
+            source_days = [day_keys[i] for i in source.index]
+            agg = agg.removeprefix("daylight_")
+        grouped = source.groupby(source_days)
         if agg == "max":
             result = grouped.max()
         elif agg == "min":
@@ -388,6 +416,10 @@ def _aggregate_daily_feature(
                 "invented here, Project.md §19)."
             )
         return pd.Series(float(plant_id), index=sorted_days)
+    if name == "capacity_kwp":
+        if capacity_kwp is None:
+            raise FeatureBuildError("capacity_kwp is required by the daily model")
+        return pd.Series(float(capacity_kwp), index=sorted_days)
     raise FeatureBuildError(
         f"Cannot build daily feature '{name}' from the Open-Meteo payload. "
         "Add a mapping in app/services/weather.py CONFIRMED_DAILY_AGGREGATIONS "

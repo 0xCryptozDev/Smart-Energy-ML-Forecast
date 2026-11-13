@@ -5,7 +5,8 @@
 - ``daily_evaluation_report.json``  — รายวัน (ทีม B): test.<model>.{mae,rmse,r2}
                                      test_period จาก metadata.split.test.dates
 
-กติกา: **idempotent** — ถ้าตาราง model_metrics มีข้อมูลอยู่แล้วจะไม่แตะ
+กติกา: **idempotent** — ถ้าข้อมูลตรงกับ reports แล้วจะไม่แตะ; ถ้า artifact
+เปลี่ยนหลัง retrain จะ synchronize ตารางให้หน้า Present แสดงโมเดลที่ active จริง
 ไฟล์หาย / JSON เสีย → log warning แล้วผ่าน (endpoint /models/metrics ยังตอบ
 ได้ปกติ แค่ว่าง) — ค่า mae/rmse/r2 เป็น**ข้อมูล input จากทีม ml** ไม่ใช่ค่า
 พยากรณ์ที่ระบบคำนวณเอง จึงไม่ขัด §19
@@ -22,7 +23,8 @@ from app.db.models import ModelMetrics
 
 logger = logging.getLogger("backend.metrics_seeding")
 
-HOURLY_REPORT_FILENAME = "evaluation_report.json"
+HOURLY_REPORT_FILENAME = "evaluation_report_capacity.json"
+LEGACY_HOURLY_REPORT_FILENAME = "evaluation_report.json"
 DAILY_REPORT_FILENAME = "daily_evaluation_report.json"
 TEST_PERIOD_MAX_LENGTH = 100
 
@@ -43,7 +45,7 @@ def _rows_from_hourly_report(report: dict[str, Any]) -> list[ModelMetrics]:
     version = str(report.get("model_version", "unknown"))
     rows: list[ModelMetrics] = []
     for model_name, result in (report.get("results") or {}).items():
-        test = result.get("test") if isinstance(result, dict) else None
+        test = (result.get("test_all") or result.get("test")) if isinstance(result, dict) else None
         if not test or "mae_kw" not in test:
             continue
         rows.append(
@@ -94,7 +96,7 @@ def _load_report_rows(path: Path) -> list[ModelMetrics]:
     except (OSError, ValueError) as exc:
         logger.warning("Failed to read/parse evaluation report %s: %s", path, exc)
         return []
-    if path.name == HOURLY_REPORT_FILENAME:
+    if path.name in {HOURLY_REPORT_FILENAME, LEGACY_HOURLY_REPORT_FILENAME}:
         return _rows_from_hourly_report(report)
     return _rows_from_daily_report(report)
 
@@ -103,21 +105,41 @@ def seed_model_metrics(session_factory: Any, artifacts_dir: Path | str) -> int:
     """เติมตาราง model_metrics จาก evaluation reports — คืนจำนวนแถวที่ insert
 
     - ตารางว่าง → insert แถวจากทั้งสองไฟล์ (ถ้ามี) แล้วคืนจำนวนแถว
-    - ตารางมีข้อมูลแล้ว → ไม่แตะ (idempotent) คืน 0
+    - ตารางมีข้อมูลตรงกับ reports → ไม่แตะ (idempotent) คืน 0
+    - ตารางมีข้อมูลเก่าจาก artifact ก่อน retrain → แทนที่ด้วย report ปัจจุบัน
     - ไฟล์หาย/เสีย → ไม่ insert คืน 0 (warning แล้วผ่าน)
     - error DB → log warning แล้วผ่าน (ไม่ทำ server ตายตอน startup)
     """
     artifacts = Path(artifacts_dir)
-    rows = _load_report_rows(artifacts / HOURLY_REPORT_FILENAME)
+    hourly_report = artifacts / HOURLY_REPORT_FILENAME
+    if not hourly_report.exists():
+        hourly_report = artifacts / LEGACY_HOURLY_REPORT_FILENAME
+    rows = _load_report_rows(hourly_report)
     rows += _load_report_rows(artifacts / DAILY_REPORT_FILENAME)
     if not rows:
         return 0
 
     db = session_factory()
     try:
-        if db.query(ModelMetrics).count() > 0:
-            logger.info("model_metrics already has data — skipping seeding")
+        existing = db.query(ModelMetrics).all()
+
+        def signature(row: ModelMetrics) -> tuple:
+            return (
+                row.model_name,
+                row.model_version,
+                round(float(row.mae), 9),
+                round(float(row.rmse), 9),
+                round(float(row.r2), 9),
+                row.test_period,
+            )
+
+        existing_signatures = sorted(map(signature, existing), key=repr)
+        report_signatures = sorted(map(signature, rows), key=repr)
+        if existing_signatures == report_signatures:
+            logger.info("model_metrics already matches evaluation reports")
             return 0
+        if existing:
+            db.query(ModelMetrics).delete()
         db.add_all(rows)
         db.commit()
         logger.info("Seeded %d model_metrics row(s) from evaluation reports", len(rows))
