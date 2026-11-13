@@ -1,0 +1,47 @@
+{
+  "4": {
+    "capacity_kwp": 1.0,
+    "selected_files": 40,
+    "accepted_files": 37
+  },
+  "10": {
+    "capacity_kwp": 1.12,
+    "selected_files": 40,
+    "accepted_files": 36
+  },
+  "1289": {
+    "capacity_kwp": 1.82,
+    "selected_files": 40,
+    "accepted_files": 38
+  },
+  "33": {
+    "capacity_kwp": 2.4,
+    "selected_files": 40,
+    "accepted_files": 38
+  },
+  "1208": {
+    "capacity_kwp": 2.7135081,
+    "selected_files": 40,
+    "accepted_files": 0
+  },
+  "50": {
+    "capacity_kwp": 6.0,
+    "selected_files": 40,
+    "accepted_files": 35
+  },
+  "51": {
+    "capacity_kwp": 6.0,
+    "selected_files": 40,
+    "accepted_files": 40
+  },
+  "summary": {
+    "rows": 5314,
+    "systems": 6,
+    "capacity_kwp_range": [
+      1.0,
+      6.0
+    ],
+    "source": "NREL PVDAQ / OEDI",
+    "license": "CC BY 4.0"
+  }
+}

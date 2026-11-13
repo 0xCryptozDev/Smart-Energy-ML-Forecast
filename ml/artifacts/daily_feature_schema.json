@@ -1,12 +1,6 @@
 [
   "ghi_daylight_mean_wm2",
   "ghi_daylight_max_wm2",
-  "temperature_daylight_mean_c",
-  "temperature_daylight_min_c",
-  "temperature_daylight_max_c",
-  "relative_humidity_daylight_mean_pct",
-  "wind_speed_daylight_mean_kmh",
-  "cloud_cover_daylight_mean_pct",
   "capacity_kwp",
   "day_sin",
   "day_cos"

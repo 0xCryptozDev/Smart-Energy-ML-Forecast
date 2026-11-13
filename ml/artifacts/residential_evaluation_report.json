@@ -1,0 +1,54 @@
+{
+  "model_scope": "residential",
+  "capacity_kwp_range": [
+    1.0,
+    6.0
+  ],
+  "hourly": {
+    "validation_mae": 0.2249,
+    "parameters": {
+      "n_estimators": 250,
+      "max_depth": 12,
+      "min_samples_leaf": 2
+    },
+    "test": {
+      "mae_kw": 0.1372,
+      "rmse_kw": 0.5181,
+      "r2": 0.5538,
+      "nmae": 0.3874,
+      "rows": 903
+    },
+    "unseen_system": {
+      "mae_kw": 0.2739,
+      "rmse_kw": 0.4619,
+      "r2": 0.5041,
+      "nmae": 0.5994,
+      "rows": 912
+    },
+    "holdout_system_id": 33
+  },
+  "daily": {
+    "validation_mae": 4.5816,
+    "parameters": {
+      "n_estimators": 250,
+      "max_depth": 12,
+      "min_samples_leaf": 2
+    },
+    "test": {
+      "mae_kwh": 2.0669,
+      "rmse_kwh": 3.2705,
+      "r2": 0.8037,
+      "nmae": 0.2294,
+      "rows": 38
+    },
+    "unseen_system": {
+      "mae_kwh": 4.3864,
+      "rmse_kwh": 4.7262,
+      "r2": -2.4729,
+      "nmae": 0.4021,
+      "rows": 38
+    },
+    "holdout_system_id": 33
+  },
+  "generated_at": "2026-11-13T04:47:17.148337+00:00"
+}

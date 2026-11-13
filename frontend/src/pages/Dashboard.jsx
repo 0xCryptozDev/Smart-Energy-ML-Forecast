@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
   getLocations,
-  getEgatCapacity,
   getModelCapabilities,
   getForecastHistory,
   postForecast,
@@ -25,9 +24,8 @@ const WEATHER_SOURCE = 'Open-Meteo'
 // TODO: ย้ายไปอ่านรายการนี้จาก API (artifact metadata) เมื่อ backend เปิด endpoint ให้
 const SUPPORTED_CAPACITY_KWP = [23616, 27326]
 const CAPACITY_DISCLAIMER =
-  'ค่าพยากรณ์มาจากการจำลองด้วยโมเดล ML ที่ฝึกจากข้อมูลโรงไฟฟ้าในประเทศอินเดีย ' +
-  'ไม่ได้มีการตรวจสอบในโรงไฟฟ้าจริงในประเทศไทย ' +
-  'ซึ่งไม่ควรนำข้อมูลนี้ไประบุขนาดระบบ kWp ที่แท้จริงได้'
+  'โมเดลสำหรับบ้านฝึกจากข้อมูลวัดจริงของระบบโซลาร์ขนาดเล็กในสหรัฐฯ ' +
+  'และยังต้องเก็บข้อมูลบ้านในประเทศไทยเพื่อยืนยันความแม่นยำ'
 
 /** ส่วนวันที่ (YYYY-MM-DD) จาก ISO timestamp */
 function dateOfIso(iso) {
@@ -78,10 +76,9 @@ function formatKwh(value) {
  */
 export default function Dashboard({ preview = false, onOpenHistory }) {
   const [locations, setLocations] = useState([])
-  const [egatCapacity, setEgatCapacity] = useState(null)
   const [locationsError, setLocationsError] = useState(null)
   const [provinceCode, setProvinceCode] = useState('')
-  const [capacityKwp, setCapacityKwp] = useState(SUPPORTED_CAPACITY_KWP[0])
+  const [capacityKwp, setCapacityKwp] = useState(3)
   const [capabilities, setCapabilities] = useState(null)
   const [capabilitiesError, setCapabilitiesError] = useState(null)
   const [forecastDays, setForecastDays] = useState(3)
@@ -116,20 +113,12 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
 
   useEffect(() => {
     let cancelled = false
-    getEgatCapacity()
-      .then((data) => { if (!cancelled) setEgatCapacity(data) })
-      .catch(() => { /* Reference data is optional context; forecasts remain independent. */ })
-    return () => { cancelled = true }
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
     getModelCapabilities().then((data) => {
       if (cancelled) return
       setCapabilities(data)
       const range = data?.hourly_capacity_kwp_range
       if (data?.hourly_capacity_feature && Array.isArray(range) && range.length === 2) {
-        setCapacityKwp(Number(range[0]))
+        setCapacityKwp(Number(data?.recommended_capacity_kwp ?? range[0]))
       }
     }).catch((err) => { if (!cancelled) setCapabilitiesError(err.message) })
     return () => { cancelled = true }
@@ -235,9 +224,9 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
       <header className="hero">
         <div className="hero-copy">
           <p className="hero-eyebrow">เขตเวลา Asia/Bangkok (UTC+7)</p>
-          <h1 className="hero-title">พยากรณ์กำลังผลิตไฟฟ้าโซลาร์เซลล์</h1>
+          <h1 className="hero-title">พยากรณ์ไฟฟ้าโซลาร์สำหรับบ้าน</h1>
           <p className="hero-sub">
-            ดูแนวโน้มกำลังผลิตและเลือกช่วงเวลาใช้ไฟฟ้าที่เหมาะกับแดด
+            ประเมินไฟที่บ้านผลิตได้ และเลือกเวลาใช้เครื่องใช้ไฟฟ้าให้เหมาะกับแดด
           </p>
         </div>
         <div className="hero-art" aria-hidden="true">
@@ -277,10 +266,10 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
         </label>
 
         <label className="field">
-          {capabilities?.hourly_capacity_feature ? 'ขนาดระบบ (kWp)' : 'กำลังสูงสุดของโรงอ้างอิง (kW)'}
+          {capabilities?.hourly_capacity_feature ? 'ขนาดโซลาร์ที่ติดตั้งบนบ้าน (kWp)' : 'กำลังสูงสุดของโรงอ้างอิง (kW)'}
           <span className="field-control">
             {capabilities?.hourly_capacity_feature ? (
-              <input type="number" min={capabilities.hourly_capacity_kwp_range?.[0]} max={capabilities.hourly_capacity_kwp_range?.[1]} step="0.1" value={capacityKwp} onChange={(event) => setCapacityKwp(event.target.value)} disabled={loading} aria-label="ขนาดระบบ kWp" />
+              <input type="number" min={capabilities.hourly_capacity_kwp_range?.[0]} max={capabilities.hourly_capacity_kwp_range?.[1]} step="0.01" value={capacityKwp} onChange={(event) => setCapacityKwp(event.target.value)} disabled={loading} aria-label="ขนาดระบบ kWp" />
             ) : (
             <select
               value={capacityKwp}
@@ -342,19 +331,8 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
 
       <p className="meta" style={{ margin: '0 0 14px' }}>
         หมายเหตุ: {capabilities?.disclaimer || CAPACITY_DISCLAIMER}{' '}
-        {capabilities?.hourly_capacity_feature ? `ขนาดระบบที่รองรับ ${capabilities.hourly_capacity_kwp_range?.[0]}–${capabilities.hourly_capacity_kwp_range?.[1]} kWp` : 'ขนาดระบบรองรับเฉพาะสเกลโรงอ้างอิงที่มีข้อมูลวัดจริง ไม่ใช่ nameplate kWp'}
+        {capabilities?.hourly_capacity_feature ? `รองรับระบบบ้าน ${capabilities.hourly_capacity_kwp_range?.[0]}–${capabilities.hourly_capacity_kwp_range?.[1]} kWp ตามช่วงข้อมูลวัดจริง` : 'ขนาดระบบรองรับเฉพาะสเกลโรงอ้างอิงที่มีข้อมูลวัดจริง ไม่ใช่ nameplate kWp'}
       </p>
-
-      {egatCapacity?.annual?.length > 0 && (() => {
-        const latest = egatCapacity.annual[egatCapacity.annual.length - 1]
-        return (
-          <p className="meta" style={{ margin: '0 0 14px' }}>
-            ข้อมูลประกอบจาก กฟผ. ปี {latest.year_be}: กำลังผลิตตามสัญญาของระบบไฟฟ้าทั้งประเทศ{' '}
-            {latest.total_mw.toLocaleString('th-TH')} MW (หมวดพลังงานทดแทน{' '}
-            {latest.renewable_mw?.toLocaleString('th-TH') ?? '-'} MW) — ไม่ใช่กำลังผลิตโซลาร์รายจังหวัดและไม่ได้ใช้คำนวณผลพยากรณ์
-          </p>
-        )
-      })()}
 
       {locationsError && (
         <p role="alert" className="state-error">

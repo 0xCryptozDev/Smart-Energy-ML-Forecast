@@ -241,6 +241,8 @@ def get_model_capabilities(http_request: Request) -> dict:
         "daily_model_version": service.daily.model_version,
         "hourly_capacity_feature": bool(metadata.get("capacity_feature")),
         "hourly_capacity_kwp_range": metadata.get("trained_capacity_kwp_range"),
+        "recommended_capacity_kwp": metadata.get("recommended_capacity_kwp"),
+        "residential_model": bool(metadata.get("residential_model")),
         "hourly_supported_capacity_kwp": metadata.get("supported_capacity_kwp"),
         "hourly_source": metadata.get("provenance", {}).get("dataset"),
         "daily_capacity_feature": "capacity_kwp" in service.daily.feature_names,
