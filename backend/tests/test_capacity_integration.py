@@ -14,7 +14,8 @@ ARTIFACTS_DIR = Path(os.environ.get("MODEL_ARTIFACTS_DIR", Path(__file__).resolv
 def test_capacity_artifact_is_preferred_and_matches_schema():
     service = ForecastingService(str(ARTIFACTS_DIR))
     service.load_models()
-    assert service.hourly.model_version == "residential-pvdaq-hourly-v1"
+    assert service.hourly.model_name == "random_forest"
+    assert service.hourly.model_version == "residential-hourly-random_forest-v2"
     assert service.hourly.metadata["capacity_feature"] is True
     assert service.hourly.metadata["trained_capacity_kwp_range"] == [1.0, 6.0]
     assert service.hourly.metadata["residential_model"] is True
@@ -46,11 +47,14 @@ def test_real_artifact_predicts_and_records_version_and_capacity(api):
     assert capabilities.json()["residential_model"] is True
     assert capabilities.json()["recommended_capacity_kwp"] == 3.0
     assert capabilities.json()["daily_capacity_feature"] is True
-    assert capabilities.json()["daily_model_version"] == "residential-pvdaq-daily-v1"
+    assert capabilities.json()["daily_model_version"] == "residential-daily-extra_trees-v2"
+    assert capabilities.json()["investment_model_available"] is True
     response = client.post("/api/v1/forecasts", json={"province_code": "10", "system_capacity_kwp": 3.0, "forecast_days": 1})
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["model_version"] == "residential-pvdaq-hourly-v1|residential-pvdaq-daily-v1"
+    assert body["model_version"] == (
+        "residential-hourly-random_forest-v2|residential-daily-extra_trees-v2"
+    )
     assert all(0 <= row["energy_kwh"] < 100 for row in body["daily"])
     assert "1–6 kWp" in body["disclaimer"]
     saved = client.get(f"/api/v1/forecasts/{body['forecast_id']}")

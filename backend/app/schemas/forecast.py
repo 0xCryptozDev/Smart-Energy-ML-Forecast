@@ -10,6 +10,7 @@
 """
 
 import datetime as dt
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -97,3 +98,32 @@ class ForecastResponse(BaseModel):
         description="ข้อความแจ้งข้อจำกัดของโมเดล (FR-08) — ใช้จาก artifact metadata "
         'key "disclaimer" ถ้ามี มิฉะนั้นใช้ข้อความ default ของระบบ',
     )
+
+
+class InvestmentRequest(BaseModel):
+    """Inputs a homeowner can obtain from a bill, quote and roof survey."""
+
+    province_code: str = Field(..., min_length=2, max_length=2, examples=["10"])
+    system_capacity_kwp: float = Field(..., ge=1.0, le=6.0, examples=[3.0])
+    installation_cost_thb: float = Field(..., ge=37000, le=373000, examples=[145000])
+    monthly_electricity_bill_thb: float = Field(..., ge=800, le=12000, examples=[3200])
+    electricity_rate_thb_per_kwh: float = Field(..., ge=3.2, le=6.5, examples=[4.2])
+    self_consumption_pct: float = Field(..., ge=30, le=95, examples=[70])
+    roof_shading_pct: float = Field(..., ge=0, le=40, examples=[10])
+    roof_orientation: Literal["south", "east_west", "flat", "north"] = Field(
+        default="south", examples=["south"]
+    )
+
+
+class InvestmentResponse(BaseModel):
+    """All numeric estimates come from the investment model artifact."""
+
+    province: str
+    model_name: str
+    model_version: str
+    annual_generation_kwh: float
+    annual_savings_thb: float
+    payback_years: float
+    worthwhile_probability: float = Field(..., ge=0, le=1)
+    is_worthwhile: bool
+    disclaimer: str

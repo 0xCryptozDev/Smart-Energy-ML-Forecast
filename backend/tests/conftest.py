@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -21,7 +22,11 @@ from app.db.models import Base
 from app.db.session import get_db
 from app.main import app
 from app.services import weather as weather_service
-from app.services.forecasting import ForecastingService, HOURLY_MODEL_FILENAME
+from app.services.forecasting import (
+    ForecastingService,
+    HOURLY_MODEL_FILENAME,
+    INVESTMENT_MODEL_FILENAME,
+)
 
 # ค่าที่ SpyModel.predict คืน (ฝั่งเทสต์เป็นผู้กำหนด — response ต้องตรงค่าเหล่านี้เท่านั้น)
 PAYLOAD_HOURS = 24
@@ -63,6 +68,23 @@ class SpyModel:
     def predict(self, features: Any) -> list[float]:
         self.predict_calls.append(features)
         return self.return_value
+
+
+class SpyInvestmentModel:
+    """Stub with the same three direct inference methods as the real artifact."""
+
+    def __init__(self) -> None:
+        self.predict_calls: list[Any] = []
+
+    def predict(self, features: Any) -> np.ndarray:
+        self.predict_calls.append(features)
+        return np.asarray([[5100.0, 16800.0, 8.4]])
+
+    def predict_worthwhile_probability(self, features: Any) -> np.ndarray:
+        return np.asarray([0.82])
+
+    def predict_worthwhile(self, features: Any) -> np.ndarray:
+        return np.asarray([1])
 
 
 def make_weather_payload() -> dict[str, Any]:
@@ -108,6 +130,33 @@ def make_stub_service(artifacts_dir: Path) -> ForecastingService:
             "metadata": {"reference_plant_ids": list(REFERENCE_PLANT_IDS)},
         },
         artifacts_dir / "daily_model.joblib",
+    )
+    joblib.dump(
+        {
+            "model": SpyInvestmentModel(),
+            "model_name": "hist_gradient_boosting",
+            "model_version": "investment-hist-gradient-boosting-test",
+            "feature_names": [
+                "latitude",
+                "longitude",
+                "capacity_kwp",
+                "installation_cost_thb",
+                "monthly_electricity_bill_thb",
+                "electricity_rate_thb_per_kwh",
+                "self_consumption_pct",
+                "roof_shading_pct",
+                "roof_orientation",
+            ],
+            "metadata": {
+                "target_names": [
+                    "annual_generation_kwh",
+                    "annual_savings_thb",
+                    "payback_years",
+                ],
+                "disclaimer": "test investment disclaimer",
+            },
+        },
+        artifacts_dir / INVESTMENT_MODEL_FILENAME,
     )
     service = ForecastingService(artifacts_dir=str(artifacts_dir))
     service.load_models()

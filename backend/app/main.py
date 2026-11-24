@@ -61,7 +61,7 @@ app = FastAPI(
     version="0.1.0",
     description=(
         "REST API พยากรณ์การผลิตไฟฟ้าจากโซลาร์เซลล์ด้วย Machine Learning "
-        "(Random Forest / XGBoost artifacts ที่ฝึกจริงเท่านั้น)"
+        "และประเมินความคุ้มทุนสำหรับบ้านจาก artifacts ที่ฝึกจริงเท่านั้น"
     ),
     lifespan=lifespan,
 )
@@ -86,6 +86,7 @@ def health() -> dict:
         "status": "ok",
         "service": "solar-energy-ml-forecast-backend",
         "models_loaded": bool(service and service.loaded),
+        "investment_model_loaded": bool(service and service.investment is not None),
         "models_detail": service.describe() if service else "not initialized",
     }
 

@@ -5,6 +5,7 @@ import DailyChart from '../components/DailyChart.jsx'
 import DisclaimerNote from '../components/DisclaimerNote.jsx'
 import { Skeleton } from '../components/Skeleton.jsx'
 import { ChevronDownIcon } from '../components/Icons.jsx'
+import { friendlyModelName } from '../utils/modelLabels.js'
 
 const PAGE_SIZE = 10
 
@@ -91,6 +92,16 @@ export default function History() {
       .catch((err) => setDetailError(err.message))
       .finally(() => setDetailLoading(false))
   }
+
+  useEffect(() => {
+    if (
+      !loading &&
+      items.length > 0 &&
+      !items.some((item) => item.forecast_id === selectedId)
+    ) {
+      selectItem(items[0].forecast_id)
+    }
+  }, [loading, items, selectedId])
 
   const provinces = useMemo(() => {
     const names = new Set(
@@ -247,7 +258,14 @@ export default function History() {
                     </td>
                     <td>{item.province ?? '-'}</td>
                     <td>{formatNumber(item.system_capacity_kwp)}</td>
-                    <td>{item.model_version ?? '-'}</td>
+                    <td>
+                      <span
+                        className="model-label"
+                        title={item.model_version ?? undefined}
+                      >
+                        {friendlyModelName(item.model_version)}
+                      </span>
+                    </td>
                   </tr>
                 ))}
                 {filtered.length === 0 && (
@@ -296,7 +314,7 @@ export default function History() {
                 <h2 className="detail-title">รายละเอียดรอบพยากรณ์</h2>
                 <p className="detail-sub">
                   {selected?.forecast_id
-                    ? `${selected.forecast_id} · ${formatDateTime(
+                    ? `รอบ #${selected.forecast_id} · ${formatDateTime(
                         selected.forecast_created_at ?? selected.created_at
                       )}`
                     : selectedId}
@@ -343,7 +361,9 @@ export default function History() {
                     </div>
                     <div className="kv-row">
                       <span>โมเดล</span>
-                      <strong>{detail.model_version ?? '-'}</strong>
+                      <strong title={detail.model_version ?? undefined}>
+                        {friendlyModelName(detail.model_version)}
+                      </strong>
                     </div>
 
                     <div className="detail-note">

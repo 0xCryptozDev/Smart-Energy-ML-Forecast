@@ -24,6 +24,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import exc as sqlalchemy_exc
 from sqlalchemy.orm import Session, joinedload
@@ -43,6 +45,8 @@ from app.schemas.forecast import (
     ForecastRequest,
     ForecastResponse,
     HourlyPrediction,
+    InvestmentRequest,
+    InvestmentResponse,
     Recommendation,
 )
 from app.services import recommendations as recommendations_service
@@ -57,6 +61,8 @@ api_router = APIRouter(prefix="/api/v1")
 # ไฟล์รายชื่อจังหวัด (ข้อมูล static ที่ตรวจสอบได้ ไม่ใช่ค่าพยากรณ์)
 _LOCATIONS_FILE = Path(__file__).resolve().parent.parent / "data" / "locations_th.json"
 _EGAT_FILE = Path(__file__).resolve().parent.parent / "data" / "egat_contract_capacity_annual.csv"
+_RESIDENTIAL_EVALUATION_FILE = "residential_evaluation_report.json"
+_INVESTMENT_EVALUATION_FILE = "investment_evaluation_report.json"
 
 # Asia/Bangkok (UTC+7, ไม่มี daylight saving) — เก็บ DB เป็น UTC แสดงผลเป็น +07:00
 BANGKOK_TZ = timezone(timedelta(hours=7))
@@ -246,7 +252,132 @@ def get_model_capabilities(http_request: Request) -> dict:
         "hourly_supported_capacity_kwp": metadata.get("supported_capacity_kwp"),
         "hourly_source": metadata.get("provenance", {}).get("dataset"),
         "daily_capacity_feature": "capacity_kwp" in service.daily.feature_names,
+        "investment_model_available": service.investment is not None,
+        "investment_model_version": (
+            service.investment.model_version if service.investment is not None else None
+        ),
+        "investment_input_ranges": (
+            service.investment.metadata.get("input_ranges")
+            if service.investment is not None
+            else None
+        ),
         "disclaimer": _response_disclaimer(http_request),
+    }
+
+
+@api_router.post(
+    "/investment/estimate",
+    tags=["investment"],
+    response_model=InvestmentResponse,
+)
+def estimate_investment(
+    request: InvestmentRequest, http_request: Request
+) -> InvestmentResponse:
+    """Estimate household solar value using the trained model only.
+
+    No payback, saving or energy formula exists in this API path.  All three
+    numeric outputs and the viability class are returned by the persisted model.
+    """
+    service = _require_loaded_service(http_request)
+    if service.investment is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Investment model artifact is not loaded. The system will not "
+                "fall back to a payback formula."
+            ),
+        )
+    location = _find_province(request.province_code)
+    features = pd.DataFrame(
+        [
+            {
+                "latitude": float(location["latitude"]),
+                "longitude": float(location["longitude"]),
+                "capacity_kwp": request.system_capacity_kwp,
+                "installation_cost_thb": request.installation_cost_thb,
+                "monthly_electricity_bill_thb": request.monthly_electricity_bill_thb,
+                "electricity_rate_thb_per_kwh": request.electricity_rate_thb_per_kwh,
+                "self_consumption_pct": request.self_consumption_pct,
+                "roof_shading_pct": request.roof_shading_pct,
+                "roof_orientation": request.roof_orientation,
+            }
+        ]
+    )
+    try:
+        predicted, probability, predicted_class = service.predict_investment(features)
+    except (ModelArtifactError, ValueError) as exc:
+        logger.error("Investment artifact is not usable: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Investment model artifact error: {exc}",
+        ) from exc
+    if (
+        predicted.shape != (1, 3)
+        or probability.shape != (1,)
+        or predicted_class.shape != (1,)
+        or not np.isfinite(predicted).all()
+        or not np.isfinite(probability).all()
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Investment model returned an invalid prediction shape or value",
+        )
+    target_names = service.investment.metadata.get("target_names")
+    if target_names != ["annual_generation_kwh", "annual_savings_thb", "payback_years"]:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Investment model target metadata is missing or incompatible",
+        )
+    return InvestmentResponse(
+        province=str(location["province_name_th"]),
+        model_name=service.investment.model_name,
+        model_version=service.investment.model_version,
+        annual_generation_kwh=float(predicted[0, 0]),
+        annual_savings_thb=float(predicted[0, 1]),
+        payback_years=float(predicted[0, 2]),
+        worthwhile_probability=float(probability[0]),
+        is_worthwhile=bool(predicted_class[0]),
+        disclaimer=str(service.investment.metadata.get("disclaimer") or DEFAULT_DISCLAIMER),
+    )
+
+
+@api_router.get("/models/evaluation", tags=["models"])
+def get_model_evaluation(http_request: Request) -> dict:
+    """Return rich benchmark reports for the public model-evaluation page."""
+    service = _require_loaded_service(http_request)
+
+    def read_report(filename: str) -> dict | None:
+        path = service.artifacts_dir / filename
+        if not path.exists():
+            return None
+        try:
+            value = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            logger.error("Could not read evaluation report %s: %s", path, exc)
+            return None
+        return value if isinstance(value, dict) else None
+
+    return {
+        "active_models": {
+            "hourly": {
+                "name": service.hourly.model_name,
+                "version": service.hourly.model_version,
+            },
+            "daily": {
+                "name": service.daily.model_name,
+                "version": service.daily.model_version,
+            },
+            "investment": (
+                {
+                    "name": service.investment.model_name,
+                    "version": service.investment.model_version,
+                }
+                if service.investment is not None
+                else None
+            ),
+        },
+        "residential_forecast": read_report(_RESIDENTIAL_EVALUATION_FILE),
+        "investment": read_report(_INVESTMENT_EVALUATION_FILE),
     }
 
 

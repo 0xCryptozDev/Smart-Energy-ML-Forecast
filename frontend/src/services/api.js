@@ -83,6 +83,19 @@ export function getModelMetrics() {
   return request('/models/metrics')
 }
 
+/** GET /api/v1/models/evaluation — benchmark แบบเต็มทุก candidate/task */
+export function getModelEvaluation() {
+  return request('/models/evaluation')
+}
+
+/** POST /api/v1/investment/estimate — ทุกผลลัพธ์มาจาก investment model */
+export function postInvestmentEstimate(body) {
+  return request('/investment/estimate', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
 /** GET /health — สถานะ backend (root path ไม่อยู่ใต้ /api/v1) ใช้แสดงจุดสถานะใน sidebar
  * ใช้ API_HOST เดียวกับ endpoint อื่น — โหมด compose ที่ยิงข้าม origin ตรงเข้า backend
  * ไม่งั้น /health จะโดน frontend server ตอบเอง */

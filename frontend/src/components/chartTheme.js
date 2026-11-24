@@ -32,6 +32,9 @@ export const CHART_COLORS = {
   get tick() {
     return token('--muted', '#5f5c51')
   },
+  get positive() {
+    return token('--positive', '#2e7d32')
+  },
 }
 
 /** true เมื่อผู้ใช้ขอ reduced-motion — ปิด animation ของ recharts (JS animation ที่ CSS ครอบไม่ถึง) */

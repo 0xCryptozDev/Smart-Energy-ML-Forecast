@@ -5,50 +5,318 @@
     6.0
   ],
   "hourly": {
-    "validation_mae": 0.2249,
+    "selected_model": "random_forest",
+    "validation_mae": 0.2016,
     "parameters": {
-      "n_estimators": 250,
-      "max_depth": 12,
-      "min_samples_leaf": 2
+      "n_estimators": 300,
+      "max_depth": 10,
+      "min_samples_leaf": 3
     },
     "test": {
-      "mae_kw": 0.1372,
-      "rmse_kw": 0.5181,
-      "r2": 0.5538,
-      "nmae": 0.3874,
+      "mae_kw": 0.1274,
+      "rmse_kw": 0.4852,
+      "r2": 0.6087,
+      "nmae": 0.3596,
       "rows": 903
     },
     "unseen_system": {
-      "mae_kw": 0.2739,
-      "rmse_kw": 0.4619,
-      "r2": 0.5041,
-      "nmae": 0.5994,
+      "mae_kw": 0.0794,
+      "rmse_kw": 0.2231,
+      "r2": 0.8843,
+      "nmae": 0.1737,
       "rows": 912
     },
-    "holdout_system_id": 33
+    "holdout_system_id": 33,
+    "candidates": {
+      "ridge": {
+        "validation_mae": 0.2981,
+        "parameters": {
+          "alpha": 0.1
+        },
+        "test": {
+          "mae_kw": 0.1709,
+          "rmse_kw": 0.4401,
+          "r2": 0.678,
+          "nmae": 0.4824,
+          "rows": 903
+        },
+        "unseen_system": {
+          "mae_kw": 0.1343,
+          "rmse_kw": 0.2235,
+          "r2": 0.8839,
+          "nmae": 0.2938,
+          "rows": 912
+        }
+      },
+      "random_forest": {
+        "validation_mae": 0.2016,
+        "parameters": {
+          "n_estimators": 300,
+          "max_depth": 10,
+          "min_samples_leaf": 3
+        },
+        "test": {
+          "mae_kw": 0.1274,
+          "rmse_kw": 0.4852,
+          "r2": 0.6087,
+          "nmae": 0.3596,
+          "rows": 903
+        },
+        "unseen_system": {
+          "mae_kw": 0.0794,
+          "rmse_kw": 0.2231,
+          "r2": 0.8843,
+          "nmae": 0.1737,
+          "rows": 912
+        }
+      },
+      "extra_trees": {
+        "validation_mae": 0.2242,
+        "parameters": {
+          "n_estimators": 300,
+          "max_depth": null,
+          "min_samples_leaf": 3
+        },
+        "test": {
+          "mae_kw": 0.1273,
+          "rmse_kw": 0.4485,
+          "r2": 0.6657,
+          "nmae": 0.3593,
+          "rows": 903
+        },
+        "unseen_system": {
+          "mae_kw": 0.0701,
+          "rmse_kw": 0.1788,
+          "r2": 0.9257,
+          "nmae": 0.1534,
+          "rows": 912
+        }
+      },
+      "gradient_boosting": {
+        "validation_mae": 0.2023,
+        "parameters": {
+          "n_estimators": 250,
+          "max_depth": 3,
+          "learning_rate": 0.06,
+          "loss": "huber"
+        },
+        "test": {
+          "mae_kw": 0.128,
+          "rmse_kw": 0.5151,
+          "r2": 0.559,
+          "nmae": 0.3613,
+          "rows": 903
+        },
+        "unseen_system": {
+          "mae_kw": 0.1017,
+          "rmse_kw": 0.2586,
+          "r2": 0.8445,
+          "nmae": 0.2226,
+          "rows": 912
+        }
+      },
+      "hist_gradient_boosting": {
+        "validation_mae": 0.204,
+        "parameters": {
+          "max_iter": 300,
+          "max_leaf_nodes": 31,
+          "learning_rate": 0.08
+        },
+        "test": {
+          "mae_kw": 0.1489,
+          "rmse_kw": 0.5712,
+          "r2": 0.4578,
+          "nmae": 0.4202,
+          "rows": 903
+        },
+        "unseen_system": {
+          "mae_kw": 0.107,
+          "rmse_kw": 0.2501,
+          "r2": 0.8546,
+          "nmae": 0.2341,
+          "rows": 912
+        }
+      },
+      "xgboost": {
+        "validation_mae": 0.2094,
+        "parameters": {
+          "n_estimators": 300,
+          "max_depth": 3,
+          "learning_rate": 0.05
+        },
+        "test": {
+          "mae_kw": 0.1373,
+          "rmse_kw": 0.4616,
+          "r2": 0.6458,
+          "nmae": 0.3875,
+          "rows": 903
+        },
+        "unseen_system": {
+          "mae_kw": 0.1016,
+          "rmse_kw": 0.2284,
+          "r2": 0.8788,
+          "nmae": 0.2224,
+          "rows": 912
+        }
+      }
+    }
   },
   "daily": {
-    "validation_mae": 4.5816,
+    "selected_model": "extra_trees",
+    "validation_mae": 4.1108,
     "parameters": {
-      "n_estimators": 250,
+      "n_estimators": 300,
       "max_depth": 12,
-      "min_samples_leaf": 2
+      "min_samples_leaf": 3
     },
     "test": {
-      "mae_kwh": 2.0669,
-      "rmse_kwh": 3.2705,
-      "r2": 0.8037,
-      "nmae": 0.2294,
+      "mae_kwh": 1.9903,
+      "rmse_kwh": 3.3231,
+      "r2": 0.7973,
+      "nmae": 0.2209,
       "rows": 38
     },
     "unseen_system": {
-      "mae_kwh": 4.3864,
-      "rmse_kwh": 4.7262,
-      "r2": -2.4729,
-      "nmae": 0.4021,
+      "mae_kwh": 1.1612,
+      "rmse_kwh": 1.5803,
+      "r2": 0.6117,
+      "nmae": 0.1065,
       "rows": 38
     },
-    "holdout_system_id": 33
+    "holdout_system_id": 33,
+    "candidates": {
+      "ridge": {
+        "validation_mae": 4.1691,
+        "parameters": {
+          "alpha": 1.0
+        },
+        "test": {
+          "mae_kwh": 1.4212,
+          "rmse_kwh": 2.168,
+          "r2": 0.9137,
+          "nmae": 0.1577,
+          "rows": 38
+        },
+        "unseen_system": {
+          "mae_kwh": 1.3663,
+          "rmse_kwh": 1.9448,
+          "r2": 0.4119,
+          "nmae": 0.1252,
+          "rows": 38
+        }
+      },
+      "random_forest": {
+        "validation_mae": 5.0769,
+        "parameters": {
+          "n_estimators": 300,
+          "max_depth": 10,
+          "min_samples_leaf": 3
+        },
+        "test": {
+          "mae_kwh": 2.544,
+          "rmse_kwh": 4.5751,
+          "r2": 0.6158,
+          "nmae": 0.2823,
+          "rows": 38
+        },
+        "unseen_system": {
+          "mae_kwh": 1.2959,
+          "rmse_kwh": 1.7255,
+          "r2": 0.5371,
+          "nmae": 0.1188,
+          "rows": 38
+        }
+      },
+      "extra_trees": {
+        "validation_mae": 4.1108,
+        "parameters": {
+          "n_estimators": 300,
+          "max_depth": 12,
+          "min_samples_leaf": 3
+        },
+        "test": {
+          "mae_kwh": 1.9903,
+          "rmse_kwh": 3.3231,
+          "r2": 0.7973,
+          "nmae": 0.2209,
+          "rows": 38
+        },
+        "unseen_system": {
+          "mae_kwh": 1.1612,
+          "rmse_kwh": 1.5803,
+          "r2": 0.6117,
+          "nmae": 0.1065,
+          "rows": 38
+        }
+      },
+      "gradient_boosting": {
+        "validation_mae": 4.2274,
+        "parameters": {
+          "n_estimators": 250,
+          "max_depth": 2,
+          "learning_rate": 0.06,
+          "loss": "huber"
+        },
+        "test": {
+          "mae_kwh": 2.064,
+          "rmse_kwh": 4.0676,
+          "r2": 0.6963,
+          "nmae": 0.2291,
+          "rows": 38
+        },
+        "unseen_system": {
+          "mae_kwh": 2.0536,
+          "rmse_kwh": 3.2001,
+          "r2": -0.5922,
+          "nmae": 0.1883,
+          "rows": 38
+        }
+      },
+      "hist_gradient_boosting": {
+        "validation_mae": 4.136,
+        "parameters": {
+          "max_iter": 300,
+          "max_leaf_nodes": 15,
+          "learning_rate": 0.04
+        },
+        "test": {
+          "mae_kwh": 1.8955,
+          "rmse_kwh": 2.8782,
+          "r2": 0.8479,
+          "nmae": 0.2104,
+          "rows": 38
+        },
+        "unseen_system": {
+          "mae_kwh": 2.2153,
+          "rmse_kwh": 2.6476,
+          "r2": -0.0899,
+          "nmae": 0.2031,
+          "rows": 38
+        }
+      },
+      "xgboost": {
+        "validation_mae": 4.9914,
+        "parameters": {
+          "n_estimators": 500,
+          "max_depth": 3,
+          "learning_rate": 0.05
+        },
+        "test": {
+          "mae_kwh": 2.3222,
+          "rmse_kwh": 4.3272,
+          "r2": 0.6563,
+          "nmae": 0.2577,
+          "rows": 38
+        },
+        "unseen_system": {
+          "mae_kwh": 2.2206,
+          "rmse_kwh": 3.1917,
+          "r2": -0.5839,
+          "nmae": 0.2036,
+          "rows": 38
+        }
+      }
+    }
   },
-  "generated_at": "2026-11-13T04:47:17.148337+00:00"
+  "generated_at": "2026-11-22T16:08:47.305336+00:00"
 }

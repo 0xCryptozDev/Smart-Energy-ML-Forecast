@@ -4,9 +4,7 @@ import PreviewBanner from './preview/PreviewBanner.jsx'
 import {
   ChartIcon,
   ClockIcon,
-  CloseIcon,
   HomeIcon,
-  MenuIcon,
   SunIcon,
 } from './components/Icons.jsx'
 
@@ -14,9 +12,11 @@ import {
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
 const History = lazy(() => import('./pages/History.jsx'))
 const ModelEvaluation = lazy(() => import('./pages/ModelEvaluation.jsx'))
+const InvestmentEstimator = lazy(() => import('./pages/InvestmentEstimator.jsx'))
 
 const NAV = [
   { id: 'dashboard', Icon: HomeIcon, label: 'ภาพรวมพยากรณ์' },
+  { id: 'investment', Icon: SunIcon, label: 'ประเมินความคุ้มทุน' },
   { id: 'history', Icon: ClockIcon, label: 'ประวัติพยากรณ์' },
   { id: 'evaluation', Icon: ChartIcon, label: 'ประเมินโมเดล' },
 ]
@@ -63,6 +63,16 @@ function StatusPill({ health }) {
   )
 }
 
+function AnimatedMenuIcon({ open }) {
+  return (
+    <span className={`hamburger-icon${open ? ' is-open' : ''}`} aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </span>
+  )
+}
+
 export default function App() {
   // โหมดตัวอย่าง UI (?preview=1) — แสดงข้อมูลจำลองเพื่อดูดีไซน์เท่านั้น (ดู preview/sampleForecast.js)
   const [isPreview] = useState(
@@ -77,6 +87,8 @@ export default function App() {
   // ชีตเปิด: โฟกัสเข้าปุ่มปิด + Escape ปิดแล้วส่งโฟกัสกลับปุ่มเมนู
   useEffect(() => {
     if (!menuOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     sheetCloseRef.current?.focus()
     const onKey = (event) => {
       if (event.key === 'Escape') {
@@ -85,7 +97,10 @@ export default function App() {
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', onKey)
+    }
   }, [menuOpen])
 
   // สถานะจาก GET /health จริง — ไม่อ้างว่าพร้อมใช้งานเองโดยไม่ตรวจ
@@ -104,6 +119,10 @@ export default function App() {
     setMenuOpen(false)
   }
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }, [activeTab])
+
   return (
     <div className="layout">
       <a href="#main-content" className="skip-link">
@@ -119,7 +138,7 @@ export default function App() {
             </span>
             <div className="brand-text">
               <strong>Solar Energy</strong>
-              <small>ML Forecast</small>
+              <small>Home Intelligence</small>
             </div>
           </div>
           <NavList activeTab={activeTab} onSelect={selectTab} />
@@ -143,12 +162,17 @@ export default function App() {
           aria-label={menuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
           onClick={() => setMenuOpen((open) => !open)}
         >
-          {menuOpen ? <CloseIcon size={18} /> : <MenuIcon size={18} />}
+          <AnimatedMenuIcon open={menuOpen} />
         </button>
       </div>
 
       {menuOpen && (
-        <div className="mobile-sheet">
+        <div
+          className="mobile-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label="เมนูหลัก"
+        >
           <div className="mobile-sheet-head">
             <span className="sidebar-brand">
               <span className="brand-icon" aria-hidden="true">
@@ -156,7 +180,7 @@ export default function App() {
               </span>
               <span className="brand-text">
                 <strong>Solar Energy</strong>
-                <small>ML Forecast</small>
+                <small>Home Intelligence</small>
               </span>
             </span>
             <button
@@ -166,8 +190,12 @@ export default function App() {
               aria-label="ปิดเมนู"
               onClick={() => setMenuOpen(false)}
             >
-              <CloseIcon size={18} />
+              <AnimatedMenuIcon open />
             </button>
+          </div>
+          <div className="mobile-sheet-intro">
+            <span>เมนูหลัก</span>
+            <strong>เลือกสิ่งที่คุณต้องการทำ</strong>
           </div>
           <NavList activeTab={activeTab} onSelect={selectTab} />
           <StatusPill health={health} />
@@ -193,6 +221,7 @@ export default function App() {
               />
             )}
             {activeTab === 'history' && <History />}
+            {activeTab === 'investment' && <InvestmentEstimator />}
             {activeTab === 'evaluation' && <ModelEvaluation />}
           </div>
         </Suspense>

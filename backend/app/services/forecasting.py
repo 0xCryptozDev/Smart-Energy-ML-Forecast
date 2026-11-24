@@ -29,6 +29,7 @@ HOURLY_MODEL_FILENAME = "hourly_model.joblib"
 CAPACITY_MODEL_FILENAME = "hourly_capacity_model.joblib"
 DAILY_MODEL_FILENAME = "daily_model.joblib"
 FEATURE_SCHEMA_FILENAME = "feature_schema.json"
+INVESTMENT_MODEL_FILENAME = "solar_investment_model.joblib"
 
 
 class ModelArtifactError(RuntimeError):
@@ -36,7 +37,7 @@ class ModelArtifactError(RuntimeError):
 
 
 class ForecastingService:
-    """โหลด artifact (hourly + daily) ครั้งเดียวตอน startup และ expose predict()
+    """โหลด artifact พยากรณ์และการลงทุนตอน startup แล้ว expose predict()
 
     การใช้งาน: สร้างครั้งเดียวใน main.py lifespan → เก็บใน app.state.forecasting
     """
@@ -47,17 +48,32 @@ class ForecastingService:
         )
         self.hourly: ArtifactBundle | None = None
         self.daily: ArtifactBundle | None = None
+        self.investment: ArtifactBundle | None = None
 
     # ------------------------------------------------------------------ load
 
     def load_models(self) -> None:
-        """โหลด model artifacts ทั้งสองชุด — ถ้าไฟล์ไม่มี/เสีย ให้ raise ทันที
+        """โหลด forecast artifacts และ investment artifact (ถ้ามี)
 
         ไม่มี fallback ใด ๆ: ระบบจะไม่พยากรณ์จนกว่า artifact จะพร้อม (§19 rule 2)
         """
-        filename = CAPACITY_MODEL_FILENAME if (self.artifacts_dir / CAPACITY_MODEL_FILENAME).exists() else HOURLY_MODEL_FILENAME
+        filename = (
+            CAPACITY_MODEL_FILENAME
+            if (self.artifacts_dir / CAPACITY_MODEL_FILENAME).exists()
+            else HOURLY_MODEL_FILENAME
+        )
         self.hourly = self._load_one(filename, "hourly")
         self.daily = self._load_one(DAILY_MODEL_FILENAME, "daily")
+        investment_path = self.artifacts_dir / INVESTMENT_MODEL_FILENAME
+        if investment_path.exists():
+            self.investment = self._load_one(INVESTMENT_MODEL_FILENAME, "investment")
+        else:
+            self.investment = None
+            logger.warning(
+                "Investment model artifact is not available at %s; "
+                "generation forecasts remain available",
+                investment_path,
+            )
 
     def _load_one(self, filename: str, label: str) -> ArtifactBundle:
         path = self.artifacts_dir / filename
@@ -88,9 +104,15 @@ class ForecastingService:
         if not self.loaded:
             return "not loaded (missing or corrupt artifacts)"
         assert self.hourly is not None and self.daily is not None  # for type checkers
+        investment = (
+            f"{self.investment.model_name}:{self.investment.model_version}"
+            if self.investment is not None
+            else "not loaded"
+        )
         return (
             f"hourly={self.hourly.model_name}:{self.hourly.model_version}, "
-            f"daily={self.daily.model_name}:{self.daily.model_version}"
+            f"daily={self.daily.model_name}:{self.daily.model_version}, "
+            f"investment={investment}"
         )
 
     # ------------------------------------------------------------ predict
@@ -110,9 +132,7 @@ class ForecastingService:
                 "(no formula/mock fallback allowed, Project.md §19)."
             )
         validate_feature_schema(features, self.hourly.feature_names)
-        # ✅ ไม่ต้อง preprocess แยก — artifact ที่ทีม ml ส่งมาพร้อม predict() ที่
-        #    รวม preprocessing ไว้แล้ว (hourly = XGBRegressor, daily = sklearn
-        #    Pipeline) — feature DataFrame ที่สร้างฝั่ง weather.py ใช้ได้ตรง ๆ
+        # ✅ artifact รวม preprocessing/normalization ไว้ใน predict() แล้ว
         return self.hourly.model.predict(features)
 
     def predict_daily(self, features: pd.DataFrame) -> np.ndarray:
@@ -127,3 +147,27 @@ class ForecastingService:
             )
         validate_feature_schema(features, self.daily.feature_names)
         return self.daily.model.predict(features)
+
+    def predict_investment(
+        self, features: pd.DataFrame
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Predict all investment outputs directly from the persisted ML artifact."""
+        if self.investment is None:
+            raise ModelArtifactError(
+                "Investment model artifact is not loaded — refusing to estimate "
+                "with a financial formula or hardcoded fallback."
+            )
+        validate_feature_schema(features, self.investment.feature_names)
+        model = self.investment.model
+        if not hasattr(model, "predict_worthwhile_probability") or not hasattr(
+            model, "predict_worthwhile"
+        ):
+            raise ModelArtifactError(
+                "Investment artifact does not include the trained viability classifier"
+            )
+        predictions = np.asarray(model.predict(features), dtype=float)
+        probabilities = np.asarray(
+            model.predict_worthwhile_probability(features), dtype=float
+        )
+        classes = np.asarray(model.predict_worthwhile(features), dtype=int)
+        return predictions, probabilities, classes

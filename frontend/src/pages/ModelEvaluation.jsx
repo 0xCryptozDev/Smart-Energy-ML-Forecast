@@ -1,138 +1,237 @@
 import { useEffect, useState } from 'react'
-import { getModelMetrics } from '../services/api.js'
+import { getModelEvaluation } from '../services/api.js'
 import { Skeleton } from '../components/Skeleton.jsx'
-
-/** จัดรูปเลข metric (แสดง - ถ้าไม่ใช่ตัวเลข) */
-function formatMetric(value) {
-  return Number.isFinite(value) ? value.toFixed(3) : '-'
-}
-
-/** ดึงค่า metric รองรับทั้ง key ตรง ๆ และ key ท้ายหน่วย (mae_kw / mae_kwh) */
-function pickMetric(obj, base) {
-  if (!obj || typeof obj !== 'object') return null
-  for (const key of [base, `${base}_kw`, `${base}_kwh`]) {
-    if (Number.isFinite(obj[key])) return obj[key]
-  }
-  return null
-}
-
-function metricsOf(obj) {
-  return {
-    mae: pickMetric(obj, 'mae'),
-    rmse: pickMetric(obj, 'rmse'),
-    r2: pickMetric(obj, 'r2'),
-    nmae: pickMetric(obj, 'nmae'),
-  }
-}
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { CHART_COLORS, TOOLTIP_PROPS } from '../components/chartTheme.js'
 
 const MODEL_LABELS = {
-  baseline_climatology: 'Baseline (climatology)',
+  ridge: 'Ridge Regression',
   random_forest: 'Random Forest',
+  extra_trees: 'Extra Trees',
+  gradient_boosting: 'Gradient Boosting',
+  hist_gradient_boosting: 'Histogram Gradient Boosting',
   xgboost: 'XGBoost',
 }
 
-/** ชื่อเงื่อนไขจาก key ใน results เช่น test / test_night / test_plant_4135001.0 */
-function conditionLabel(key) {
-  if (key === 'test') return 'รวม test set'
-  if (key.includes('night')) return 'กลางคืน (test_night)'
-  if (key.includes('plant')) {
-    return `ต่อโรง (plant ${key.replace('test_plant_', '').replace(/\.0$/, '')})`
-  }
-  return key
+function metric(value, digits = 3) {
+  return Number.isFinite(value) ? value.toFixed(digits) : '-'
 }
 
-/**
- * จัดรูปข้อมูลจาก GET /api/v1/models/metrics — รองรับ 2 รูปแบบ:
- * 1) report object ตาม evaluation_report.json (มี results: baseline/RF/XGB
- *    + แยก test_night / test_plant_*) ที่ฝั่ง C อ่านจาก artifact มาส่ง
- * 2) flat rows [{model_name, model_version, mae, rmse, r2, nmae, test_period}]
- * TODO: ยืนยัน response schema ฉบับจบกับ backend แล้วปรับให้เหลือรูปแบบเดียว
- */
-function normalizeEvaluation(data) {
-  if (!data || typeof data !== 'object') return null
-
-  if (Array.isArray(data)) {
-    return {
-      taskTitle: 'ผลประเมินโมเดล',
-      unit: '',
-      meta: null,
-      rows: data
-        .filter((row) => row && typeof row === 'object')
-        .map((row) => ({
-          name: row.model_name ?? 'โมเดล',
-          version: row.model_version ?? null,
-          testPeriod: row.test_period ?? null,
-          test: metricsOf(row),
-          conditions: [],
-        })),
-    }
-  }
-
-  if (data.results && typeof data.results === 'object') {
-    const unit = data.task === 'daily_energy_kwh' ? 'kWh' : 'kW'
-    const rows = Object.entries(data.results).map(([name, entry]) => ({
-      name: MODEL_LABELS[name] ?? name,
-      version: data.model_version ?? null,
-      testPeriod: data.split ?? null,
-      test: metricsOf(entry?.test),
-      conditions: Object.entries(entry ?? {})
-        .filter(([key, value]) => key !== 'test' && value && typeof value === 'object')
-        .map(([key, value]) => ({ label: conditionLabel(key), metrics: metricsOf(value) })),
-    }))
-    return {
-      taskTitle:
-        data.task === 'daily_energy_kwh'
-          ? 'โมเดลพลังงานรายวัน · kWh'
-          : 'โมเดลกำลังผลิตรายชั่วโมง · kW',
-      unit,
-      meta: { selected: data.selected_model, version: data.model_version, split: data.split },
-      rows,
-    }
-  }
-
-  // { models: [...] } — รูปแบบจริงจาก GET /api/v1/models/metrics (docs/api.md):
-  // flat rows {model_name, model_version, mae, rmse, r2, test_period} จากการ seed
-  // evaluation reports ของทีม A+B ตอน startup
-  if (Array.isArray(data.models)) return normalizeEvaluation(data.models)
-
-  // { metrics: [...] } ตามสัญญาเบื้องต้นเดิม
-  if (Array.isArray(data.metrics)) return normalizeEvaluation(data.metrics)
-  return null
+function shortName(name) {
+  return {
+    ridge: 'Ridge',
+    random_forest: 'RF',
+    extra_trees: 'Extra Trees',
+    gradient_boosting: 'GB',
+    hist_gradient_boosting: 'HistGB',
+    xgboost: 'XGB',
+  }[name] ?? name
 }
 
-function MetricsTable({ rows }) {
-  const hasNmae = rows.some((row) => row.test.nmae !== null)
+function ForecastBars({ rows, unit }) {
+  const data = rows.map(([name, entry]) => ({
+    name: shortName(name),
+    test: entry.test?.mae_kw ?? entry.test?.mae_kwh,
+    unseen: entry.unseen_system?.mae_kw ?? entry.unseen_system?.mae_kwh,
+  }))
   return (
-    <table className="metrics-table">
-      <thead>
-        <tr>
-          <th scope="col">โมเดล</th>
-          <th scope="col">MAE</th>
-          <th scope="col">RMSE</th>
-          <th scope="col">R²</th>
-          {hasNmae && <th scope="col">nMAE</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.name}>
-            <td>{row.name}</td>
-            <td>{formatMetric(row.test.mae)}</td>
-            <td>{formatMetric(row.test.rmse)}</td>
-            <td>{formatMetric(row.test.r2)}</td>
-            {hasNmae && <td>{formatMetric(row.test.nmae)}</td>}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="benchmark-chart">
+      <div className="chart-title-row">
+        <strong>MAE บน Test เทียบกับระบบที่ไม่เคยฝึก</strong>
+        <span>ยิ่งต่ำยิ่งดี · {unit}</span>
+      </div>
+      <ResponsiveContainer width="100%" height={300}>
+        <BarChart data={data} margin={{ top: 18, right: 12, bottom: 12, left: 0 }}>
+          <CartesianGrid stroke="var(--grid)" strokeDasharray="3 5" vertical={false} />
+          <XAxis dataKey="name" tick={{ fontSize: 12, fill: CHART_COLORS.tick }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fontSize: 12, fill: CHART_COLORS.tick }} axisLine={false} tickLine={false} width={48} />
+          <Tooltip formatter={(value, name) => [`${Number(value).toFixed(4)} ${unit}`, name === 'test' ? 'Test' : 'Unseen system']} {...TOOLTIP_PROPS} />
+          <Legend formatter={(value) => value === 'test' ? 'Test set' : 'ระบบที่ไม่เคยฝึก'} />
+          <Bar dataKey="test" fill={CHART_COLORS.line} radius={[5, 5, 0, 0]} maxBarSize={30} />
+          <Bar dataKey="unseen" fill={CHART_COLORS.bar} radius={[5, 5, 0, 0]} maxBarSize={30} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   )
 }
 
-/**
- * ประเมินโมเดล (Project.md §10.3 · ดีไซน์ Figma "Solar-Energy-UI")
- * ตารางเทียบ RF/XGB + baseline จาก API จริง — ห้ามใส่ค่าปลอม (Project.md §19)
- * กราฟ Actual vs Predicted รอ endpoint ที่ส่งค่าจริง/ค่าทำนายมา
- */
+function InvestmentBars({ rows, selected }) {
+  const data = rows.map(([name, targets]) => ({
+    name: shortName(name),
+    value: targets.payback_years?.mae,
+    selected: name === selected,
+  }))
+  return (
+    <div className="benchmark-chart">
+      <div className="chart-title-row">
+        <strong>ความคลาดเคลื่อนของปีคืนทุน</strong>
+        <span>MAE · ยิ่งต่ำยิ่งดี</span>
+      </div>
+      <ResponsiveContainer width="100%" height={290}>
+        <BarChart data={data} margin={{ top: 18, right: 12, bottom: 12, left: 0 }}>
+          <CartesianGrid stroke="var(--grid)" strokeDasharray="3 5" vertical={false} />
+          <XAxis dataKey="name" tick={{ fontSize: 12, fill: CHART_COLORS.tick }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fontSize: 12, fill: CHART_COLORS.tick }} axisLine={false} tickLine={false} width={44} unit=" ปี" />
+          <Tooltip formatter={(value) => [`${Number(value).toFixed(3)} ปี`, 'MAE ปีคืนทุน']} {...TOOLTIP_PROPS} />
+          <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={50}>
+            {data.map((point) => <Cell key={point.name} fill={point.selected ? CHART_COLORS.line : CHART_COLORS.bar} />)}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+function ClassifierDonut({ metrics }) {
+  const score = Number(metrics?.roc_auc) || 0
+  const data = [
+    { name: 'ROC-AUC', value: score * 100 },
+    { name: 'ส่วนที่เหลือ', value: 100 - score * 100 },
+  ]
+  return (
+    <div className="mini-donut">
+      <ResponsiveContainer width="100%" height={170}>
+        <PieChart>
+          <Pie data={data} dataKey="value" innerRadius={49} outerRadius={67} startAngle={90} endAngle={-270} stroke="none">
+            <Cell fill={CHART_COLORS.positive} />
+            <Cell fill="var(--rule)" />
+          </Pie>
+        </PieChart>
+      </ResponsiveContainer>
+      <div className="mini-donut-center"><strong>{metric(score, 3)}</strong><span>ROC-AUC</span></div>
+    </div>
+  )
+}
+
+function ForecastBenchmark({ title, unit, report }) {
+  if (!report?.candidates) return null
+  const rows = Object.entries(report.candidates)
+  return (
+    <article className="card evaluation-card">
+      <div className="card-header">
+        <div>
+          <h2>{title}</h2>
+          <p className="card-sub">เลือกจาก validation ตามเวลา แล้วรายงานผล test และระบบที่ไม่เคยอยู่ในชุดฝึก</p>
+        </div>
+        <span className="badge">{unit}</span>
+      </div>
+      <ForecastBars rows={rows} unit={unit} />
+      <div className="table-scroll">
+        <table className="metrics-table">
+          <thead>
+            <tr>
+              <th>โมเดล</th>
+              <th>Validation MAE</th>
+              <th>Test MAE</th>
+              <th>Test RMSE</th>
+              <th>Test R²</th>
+              <th>Unseen MAE</th>
+              <th>Unseen R²</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([name, entry]) => {
+              const test = entry.test ?? {}
+              const unseen = entry.unseen_system ?? {}
+              return (
+                <tr key={name} className={name === report.selected_model ? 'selected-model' : undefined}>
+                  <td>
+                    {MODEL_LABELS[name] ?? name}
+                    {name === report.selected_model && <span className="winner-badge">เลือกใช้</span>}
+                  </td>
+                  <td>{metric(entry.validation_mae, 4)}</td>
+                  <td>{metric(test.mae_kw ?? test.mae_kwh, 4)}</td>
+                  <td>{metric(test.rmse_kw ?? test.rmse_kwh, 4)}</td>
+                  <td>{metric(test.r2, 4)}</td>
+                  <td>{metric(unseen.mae_kw ?? unseen.mae_kwh, 4)}</td>
+                  <td>{metric(unseen.r2, 4)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="meta">Holdout system ID: {report.holdout_system_id} · จำนวนแถว test {report.test?.rows ?? '-'}</p>
+    </article>
+  )
+}
+
+function InvestmentBenchmark({ report }) {
+  if (!report?.test) return null
+  const rows = Object.entries(report.test)
+  return (
+    <article className="card evaluation-card">
+      <div className="card-header">
+        <div>
+          <h2>โมเดลความคุ้มทุนและการลงทุน</h2>
+          <p className="card-sub">ทดสอบกับจังหวัดที่กันออกจากชุดฝึกทั้งจังหวัด</p>
+        </div>
+        <span className="badge">3 targets</span>
+      </div>
+      <div className="investment-eval-visuals">
+        <InvestmentBars rows={rows} selected={report.selected_model} />
+        <div className="classifier-card">
+          <ClassifierDonut metrics={report.viability_classifier} />
+          <div>
+            <strong>ตัวจำแนกความคุ้มทุน</strong>
+            <p>Accuracy {metric(report.viability_classifier?.accuracy, 4)}</p>
+            <p>ROC-AUC {metric(report.viability_classifier?.roc_auc, 4)}</p>
+          </div>
+        </div>
+      </div>
+      <div className="table-scroll">
+        <table className="metrics-table investment-metrics">
+          <thead>
+            <tr>
+              <th>โมเดล</th>
+              <th>ผลิตไฟ MAE (kWh/ปี)</th>
+              <th>ประหยัด MAE (บาท/ปี)</th>
+              <th>คืนทุน MAE (ปี)</th>
+              <th>คืนทุน R²</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([name, targets]) => (
+              <tr key={name} className={name === report.selected_model ? 'selected-model' : undefined}>
+                <td>
+                  {MODEL_LABELS[name] ?? name}
+                  {name === report.selected_model && <span className="winner-badge">เลือกใช้</span>}
+                </td>
+                <td>{metric(targets.annual_generation_kwh?.mae, 1)}</td>
+                <td>{metric(targets.annual_savings_thb?.mae, 1)}</td>
+                <td>{metric(targets.payback_years?.mae, 2)}</td>
+                <td>{metric(targets.payback_years?.r2, 4)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="evaluation-summary-grid">
+        <div className="info-kv">
+          <strong>ตัวจำแนกความคุ้มทุน</strong>
+          <span>Accuracy {metric(report.viability_classifier?.accuracy, 4)} · ROC-AUC {metric(report.viability_classifier?.roc_auc, 4)}</span>
+        </div>
+        <div className="info-kv">
+          <strong>การแบ่งข้อมูล</strong>
+          <span>Train {report.rows?.train ?? '-'} · Validation {report.rows?.validation ?? '-'} · Test {report.rows?.test ?? '-'}</span>
+        </div>
+      </div>
+    </article>
+  )
+}
+
 export default function ModelEvaluation() {
   const [evaluation, setEvaluation] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -140,163 +239,51 @@ export default function ModelEvaluation() {
 
   useEffect(() => {
     let cancelled = false
-    getModelMetrics()
-      .then((data) => {
-        if (!cancelled) setEvaluation(normalizeEvaluation(data))
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
+    getModelEvaluation()
+      .then((data) => !cancelled && setEvaluation(data))
+      .catch((reason) => !cancelled && setError(reason.message))
+      .finally(() => !cancelled && setLoading(false))
+    return () => { cancelled = true }
   }, [])
+
+  const residential = evaluation?.residential_forecast
+  const investment = evaluation?.investment
 
   return (
     <>
       <div className="page-header">
         <div>
-          <h1>ประเมินโมเดล</h1>
-          <p className="page-sub">
-            ดูคะแนนเปรียบเทียบและกราฟค่าจริงเทียบค่าทำนายของแต่ละโมเดล
-          </p>
+          <h1>ประเมินและเปรียบเทียบโมเดล</h1>
+          <p className="page-sub">ผล benchmark จริงของ 6 อัลกอริทึม พร้อม test set และระบบ/จังหวัดที่โมเดลไม่เคยเห็น</p>
         </div>
       </div>
 
       <div className="intro-grid">
         <article className="card">
-          <h2 style={{ margin: 0, fontSize: '1rem' }}>หลักการประเมิน</h2>
-          <p>
-            เปรียบเทียบโมเดล Random Forest และ XGBoost กับ baseline (climatology)
-            โดยแบ่งชุดทดสอบตามลำดับเวลา (time-based split) และวัดด้วย MAE, RMSE, R² และ nMAE
-          </p>
+          <h2>เลือกโมเดลอย่างไร</h2>
+          <p>เลือกจาก validation เท่านั้น แล้วเปิด test set หลังล็อกโมเดลแล้ว ลดโอกาสเลือกโมเดลจากคะแนน test โดยบังเอิญ</p>
         </article>
         <article className="card">
-          <h2 style={{ margin: 0, fontSize: '1rem' }}>บริบทข้อมูลไทย</h2>
-          <p>
-            โมเดลฝึกจากข้อมูลโรงไฟฟ้าในอินเดีย สภาพอากาศ ชนิดแผง และอินเวอร์เตอร์
-            มีผลต่อค่าพยากรณ์ในแต่ละพื้นที่ ผลจึงเป็นการประมาณเชิงทดลองสำหรับประเทศไทย
-          </p>
+          <h2>อ่านคะแนนอย่างไร</h2>
+          <p>MAE/RMSE ยิ่งต่ำยิ่งดี ส่วน R² และ ROC-AUC ยิ่งใกล้ 1 ยิ่งดี ควรดู unseen score ร่วมกับ test score เสมอ</p>
+        </article>
+        <article className="card">
+          <h2>ข้อจำกัดสำคัญ</h2>
+          <p>ข้อมูลผลิตไฟมาจากระบบจริงในสหรัฐฯ ส่วนความคุ้มทุนใช้สถานการณ์อ้างอิง จึงควรเก็บข้อมูลบ้านไทยเพิ่มก่อนใช้ตัดสินใจลงทุนขั้นสุดท้าย</p>
         </article>
       </div>
 
-      {loading && (
-        <div className="card" role="status" style={{ maxWidth: 760 }}>
-          <span className="sr-only">กำลังโหลดผลประเมินโมเดล…</span>
-          <Skeleton w={220} h={16} style={{ marginBottom: 14 }} />
-          {[0, 1, 2, 3].map((row) => (
-            <div className="skel-row" key={row}>
-              <Skeleton w="30%" />
-              <Skeleton w="14%" />
-              <Skeleton w="14%" />
-              <Skeleton w="10%" />
-            </div>
-          ))}
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="state-error">
-          โหลดผลประเมินไม่สำเร็จ: {error}
-        </p>
-      )}
-      {!loading && !error && (!evaluation || evaluation.rows.length === 0) && (
-        <p className="state-empty">
-          ยังไม่มีข้อมูลผลประเมินโมเดล — ตาราง MAE / RMSE / R² / nMAE จะแสดงเมื่อระบบมีข้อมูลจาก evaluation reports แล้ว
-        </p>
+      {loading && <div className="card" role="status"><Skeleton h={220} /></div>}
+      {error && <p role="alert" className="state-error">โหลดผลประเมินไม่สำเร็จ: {error}</p>}
+      {!loading && !error && !residential && !investment && (
+        <p className="state-empty">ยังไม่มี evaluation report จาก pipeline ฝึกโมเดล</p>
       )}
 
-      {evaluation && evaluation.rows.length > 0 && (
-        <section>
-          <h2 className="eval-section-title">{evaluation.taskTitle}</h2>
-
-          <div className="eval-layout">
-            <article className="card">
-              <div className="card-header">
-                <div>
-                  <h2 style={{ margin: 0, fontSize: '1rem' }}>
-                    เปรียบเทียบโมเดลบน test set รวม
-                  </h2>
-                  {evaluation.meta && (
-                    <p className="card-sub">
-                      โมเดลที่เลือกใช้: {MODEL_LABELS[evaluation.meta.selected] ?? evaluation.meta.selected}
-                      {' · '}
-                      เวอร์ชัน {evaluation.meta.version} · {evaluation.meta.split}
-                    </p>
-                  )}
-                </div>
-                {evaluation.unit && <span className="badge">{evaluation.unit}</span>}
-              </div>
-
-              <MetricsTable rows={evaluation.rows} />
-
-              {evaluation.rows.some((row) => row.conditions.length > 0) && (
-                <>
-                  <h3 style={{ fontSize: '0.9rem', margin: '14px 0 0' }}>
-                    แยกตามเงื่อนไข (กลางคืน / ต่อโรง)
-                  </h3>
-                  <table className="metrics-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">โมเดล</th>
-                        <th scope="col">เงื่อนไข</th>
-                        <th scope="col">MAE</th>
-                        <th scope="col">RMSE</th>
-                        <th scope="col">R²</th>
-                        <th scope="col">nMAE</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {evaluation.rows.flatMap((row) =>
-                        row.conditions.map((condition) => (
-                          <tr key={`${row.name}-${condition.label}`}>
-                            <td>{row.name}</td>
-                            <td>{condition.label}</td>
-                            <td>{formatMetric(condition.metrics.mae)}</td>
-                            <td>{formatMetric(condition.metrics.rmse)}</td>
-                            <td>{formatMetric(condition.metrics.r2)}</td>
-                            <td>{formatMetric(condition.metrics.nmae)}</td>
-                          </tr>
-                        )),
-                      )}
-                    </tbody>
-                  </table>
-                </>
-              )}
-
-              <h3 style={{ fontSize: '0.9rem', margin: '14px 0 0' }}>ค่าจริงเทียบค่าทำนาย</h3>
-              <div className="chart-placeholder">
-                แสดงกราฟ Actual vs Predicted เมื่อ API มี endpoint ส่งค่าจริง/ค่าทำนายบน test set
-                (ห้ามใช้ข้อมูลจำลอง ตาม Project.md §19)
-              </div>
-            </article>
-
-            <aside className="card">
-              <h2 style={{ margin: '0 0 6px', fontSize: '1rem' }}>ข้อมูลประกอบ</h2>
-              <div className="info-kv">
-                <strong>ชุดข้อมูล: Kaggle · Solar Power Generation Data</strong>
-                <span>ข้อมูลกำลังผลิตและสภาพแวดล้อมจากโรงไฟฟ้า 2 แห่งในอินเดีย</span>
-              </div>
-              <div className="info-kv">
-                <strong>ข้อมูลอากาศ: Open-Meteo</strong>
-                <span>พยากรณ์อากาศรายชั่วโมงสำหรับพื้นที่ที่เลือก</span>
-              </div>
-              {evaluation.rows[0]?.testPeriod && (
-                <div className="info-kv">
-                  <strong>การแบ่งชุดข้อมูล</strong>
-                  <span>{evaluation.rows[0].testPeriod}</span>
-                </div>
-              )}
-              <div className="info-kv">
-                <strong>การใช้งานในประเทศไทย</strong>
-                <span>ผลอาจต่างกันตามสภาพอากาศ ขนาดระบบ แผง และอินเวอร์เตอร์จริง</span>
-              </div>
-            </aside>
-          </div>
-        </section>
-      )}
+      <div className="evaluation-stack">
+        <ForecastBenchmark title="พยากรณ์กำลังผลิตรายชั่วโมง" unit="kW" report={residential?.hourly} />
+        <ForecastBenchmark title="พยากรณ์พลังงานรายวัน" unit="kWh/วัน" report={residential?.daily} />
+        <InvestmentBenchmark report={investment} />
+      </div>
     </>
   )
 }

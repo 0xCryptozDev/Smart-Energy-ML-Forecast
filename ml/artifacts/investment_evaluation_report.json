@@ -1,0 +1,323 @@
+{
+  "task": "residential_solar_investment",
+  "selected_model": "hist_gradient_boosting",
+  "model_version": "investment-hist_gradient_boosting-v1",
+  "selection_metric": "mean normalized MAE across three targets on unseen validation provinces",
+  "validation_province_codes": [
+    "13",
+    "20",
+    "27",
+    "36",
+    "43",
+    "50",
+    "57",
+    "65",
+    "74",
+    "83",
+    "93"
+  ],
+  "test_province_codes": [
+    "10",
+    "17",
+    "24",
+    "33",
+    "40",
+    "47",
+    "54",
+    "62",
+    "71",
+    "80",
+    "90"
+  ],
+  "rows": {
+    "train": 6600,
+    "validation": 1320,
+    "test": 1320
+  },
+  "validation_scores": {
+    "ridge": 0.10442,
+    "random_forest": 0.08773,
+    "extra_trees": 0.07888,
+    "gradient_boosting": 0.05865,
+    "hist_gradient_boosting": 0.04618,
+    "xgboost": 0.04802
+  },
+  "validation": {
+    "ridge": {
+      "annual_generation_kwh": {
+        "mae": 239.909,
+        "rmse": 318.136,
+        "r2": 0.9691
+      },
+      "annual_savings_thb": {
+        "mae": 1816.753,
+        "rmse": 2651.233,
+        "r2": 0.8684
+      },
+      "payback_years": {
+        "mae": 1.756,
+        "rmse": 2.366,
+        "r2": 0.8707
+      }
+    },
+    "random_forest": {
+      "annual_generation_kwh": {
+        "mae": 252.1,
+        "rmse": 347.817,
+        "r2": 0.9631
+      },
+      "annual_savings_thb": {
+        "mae": 956.947,
+        "rmse": 1390.705,
+        "r2": 0.9638
+      },
+      "payback_years": {
+        "mae": 2.021,
+        "rmse": 2.575,
+        "r2": 0.8469
+      }
+    },
+    "extra_trees": {
+      "annual_generation_kwh": {
+        "mae": 214.966,
+        "rmse": 297.041,
+        "r2": 0.9731
+      },
+      "annual_savings_thb": {
+        "mae": 872.502,
+        "rmse": 1371.67,
+        "r2": 0.9648
+      },
+      "payback_years": {
+        "mae": 1.847,
+        "rmse": 2.365,
+        "r2": 0.8709
+      }
+    },
+    "gradient_boosting": {
+      "annual_generation_kwh": {
+        "mae": 131.674,
+        "rmse": 179.042,
+        "r2": 0.9902
+      },
+      "annual_savings_thb": {
+        "mae": 888.578,
+        "rmse": 1568.862,
+        "r2": 0.9539
+      },
+      "payback_years": {
+        "mae": 1.171,
+        "rmse": 1.604,
+        "r2": 0.9406
+      }
+    },
+    "hist_gradient_boosting": {
+      "annual_generation_kwh": {
+        "mae": 131.933,
+        "rmse": 179.795,
+        "r2": 0.9901
+      },
+      "annual_savings_thb": {
+        "mae": 638.262,
+        "rmse": 940.69,
+        "r2": 0.9834
+      },
+      "payback_years": {
+        "mae": 0.89,
+        "rmse": 1.216,
+        "r2": 0.9659
+      }
+    },
+    "xgboost": {
+      "annual_generation_kwh": {
+        "mae": 129.277,
+        "rmse": 175.646,
+        "r2": 0.9906
+      },
+      "annual_savings_thb": {
+        "mae": 682.037,
+        "rmse": 1020.016,
+        "r2": 0.9805
+      },
+      "payback_years": {
+        "mae": 0.933,
+        "rmse": 1.272,
+        "r2": 0.9626
+      }
+    }
+  },
+  "test": {
+    "ridge": {
+      "annual_generation_kwh": {
+        "mae": 242.252,
+        "rmse": 317.461,
+        "r2": 0.9721
+      },
+      "annual_savings_thb": {
+        "mae": 1783.803,
+        "rmse": 2650.313,
+        "r2": 0.8698
+      },
+      "payback_years": {
+        "mae": 1.729,
+        "rmse": 2.36,
+        "r2": 0.873
+      }
+    },
+    "random_forest": {
+      "annual_generation_kwh": {
+        "mae": 253.413,
+        "rmse": 348.527,
+        "r2": 0.9663
+      },
+      "annual_savings_thb": {
+        "mae": 921.448,
+        "rmse": 1431.562,
+        "r2": 0.962
+      },
+      "payback_years": {
+        "mae": 2.169,
+        "rmse": 2.776,
+        "r2": 0.8243
+      }
+    },
+    "extra_trees": {
+      "annual_generation_kwh": {
+        "mae": 211.485,
+        "rmse": 297.566,
+        "r2": 0.9755
+      },
+      "annual_savings_thb": {
+        "mae": 835.103,
+        "rmse": 1412.887,
+        "r2": 0.963
+      },
+      "payback_years": {
+        "mae": 1.989,
+        "rmse": 2.562,
+        "r2": 0.8503
+      }
+    },
+    "gradient_boosting": {
+      "annual_generation_kwh": {
+        "mae": 125.444,
+        "rmse": 169.632,
+        "r2": 0.992
+      },
+      "annual_savings_thb": {
+        "mae": 858.922,
+        "rmse": 1578.105,
+        "r2": 0.9538
+      },
+      "payback_years": {
+        "mae": 1.209,
+        "rmse": 1.665,
+        "r2": 0.9368
+      }
+    },
+    "hist_gradient_boosting": {
+      "annual_generation_kwh": {
+        "mae": 126.468,
+        "rmse": 171.557,
+        "r2": 0.9918
+      },
+      "annual_savings_thb": {
+        "mae": 599.533,
+        "rmse": 908.81,
+        "r2": 0.9847
+      },
+      "payback_years": {
+        "mae": 0.948,
+        "rmse": 1.281,
+        "r2": 0.9626
+      }
+    },
+    "xgboost": {
+      "annual_generation_kwh": {
+        "mae": 122.469,
+        "rmse": 165.737,
+        "r2": 0.9924
+      },
+      "annual_savings_thb": {
+        "mae": 643.428,
+        "rmse": 999.17,
+        "r2": 0.9815
+      },
+      "payback_years": {
+        "mae": 0.95,
+        "rmse": 1.303,
+        "r2": 0.9613
+      }
+    }
+  },
+  "viability_classifier": {
+    "accuracy": 0.9545,
+    "roc_auc": 0.991
+  },
+  "features": [
+    "latitude",
+    "longitude",
+    "capacity_kwp",
+    "installation_cost_thb",
+    "monthly_electricity_bill_thb",
+    "electricity_rate_thb_per_kwh",
+    "self_consumption_pct",
+    "roof_shading_pct",
+    "roof_orientation"
+  ],
+  "metadata": {
+    "target_names": [
+      "annual_generation_kwh",
+      "annual_savings_thb",
+      "payback_years"
+    ],
+    "target_units": [
+      "kWh/year",
+      "THB/year",
+      "years"
+    ],
+    "trained_capacity_kwp_range": [
+      1.0,
+      6.0
+    ],
+    "supported_orientations": [
+      "south",
+      "east_west",
+      "flat",
+      "north"
+    ],
+    "input_ranges": {
+      "installation_cost_thb": [
+        37000,
+        373000
+      ],
+      "monthly_electricity_bill_thb": [
+        800,
+        12000
+      ],
+      "electricity_rate_thb_per_kwh": [
+        3.2,
+        6.5
+      ],
+      "self_consumption_pct": [
+        30,
+        95
+      ],
+      "roof_shading_pct": [
+        0,
+        40
+      ]
+    },
+    "worthwhile_definition": "classifier training label: reference payback <= 12 years",
+    "training_data": "Reproducible Thailand province scenario dataset generated offline. It is not measured household financial history.",
+    "disclaimer": "ผลความคุ้มทุนเป็นค่าประมาณจากโมเดลที่ฝึกด้วยสถานการณ์อ้างอิง ไม่ใช่ใบเสนอราคา หรือคำรับประกันผลตอบแทน ควรยืนยันกับค่าไฟจริง ใบเสนอราคาผู้ติดตั้ง และสภาพหลังคา",
+    "trained_at": "2026-11-22T16:08:31.663121+00:00",
+    "library_versions": {
+      "python": "3.12.16",
+      "scikit-learn": "1.9.1",
+      "xgboost": "3.4.1",
+      "pandas": "3.1.1",
+      "joblib": "1.6.0"
+    }
+  }
+}

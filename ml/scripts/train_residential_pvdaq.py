@@ -5,14 +5,25 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import (
+    ExtraTreesRegressor,
+    GradientBoostingRegressor,
+    HistGradientBoostingRegressor,
+    RandomForestRegressor,
+)
+from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from xgboost import XGBRegressor
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+from app.ml.capacity_scaled_model import CapacityScaledRegressor
 
 
 HOURLY_FEATURES = ["ghi_wm2", "capacity_kwp", "hour_sin", "hour_cos", "day_sin", "day_cos"]
@@ -62,29 +73,136 @@ def daily_frame(hourly: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def fit_and_evaluate(frame: pd.DataFrame, features: list[str], label: str, unit: str) -> tuple[object, dict]:
+def candidate_estimators() -> dict[str, list[tuple[object, dict]]]:
+    """Return a compact, reproducible benchmark beyond RF/XGBoost.
+
+    Each candidate is tuned only on the validation period.  The test and unseen
+    system sets stay untouched until the winning hyperparameters are frozen.
+    """
+    return {
+        "ridge": [
+            (Ridge(alpha=alpha), {"alpha": alpha}) for alpha in (0.1, 1.0, 10.0)
+        ],
+        "random_forest": [
+            (
+                RandomForestRegressor(
+                    n_estimators=300,
+                    max_depth=depth,
+                    min_samples_leaf=leaf,
+                    random_state=42,
+                    n_jobs=-1,
+                ),
+                {"n_estimators": 300, "max_depth": depth, "min_samples_leaf": leaf},
+            )
+            for depth in (10, 16)
+            for leaf in (1, 3)
+        ],
+        "extra_trees": [
+            (
+                ExtraTreesRegressor(
+                    n_estimators=300,
+                    max_depth=depth,
+                    min_samples_leaf=leaf,
+                    random_state=42,
+                    n_jobs=-1,
+                ),
+                {"n_estimators": 300, "max_depth": depth, "min_samples_leaf": leaf},
+            )
+            for depth in (12, None)
+            for leaf in (1, 3)
+        ],
+        "gradient_boosting": [
+            (
+                GradientBoostingRegressor(
+                    n_estimators=250,
+                    max_depth=depth,
+                    learning_rate=rate,
+                    random_state=42,
+                    loss="huber",
+                ),
+                {"n_estimators": 250, "max_depth": depth, "learning_rate": rate, "loss": "huber"},
+            )
+            for depth in (2, 3)
+            for rate in (0.03, 0.06)
+        ],
+        "hist_gradient_boosting": [
+            (
+                HistGradientBoostingRegressor(
+                    max_iter=300,
+                    max_leaf_nodes=leaves,
+                    learning_rate=rate,
+                    l2_regularization=1.0,
+                    random_state=42,
+                ),
+                {"max_iter": 300, "max_leaf_nodes": leaves, "learning_rate": rate},
+            )
+            for leaves in (15, 31)
+            for rate in (0.04, 0.08)
+        ],
+        "xgboost": [
+            (
+                XGBRegressor(
+                    n_estimators=count,
+                    max_depth=depth,
+                    learning_rate=0.05,
+                    subsample=0.9,
+                    colsample_bytree=0.9,
+                    random_state=42,
+                    n_jobs=-1,
+                    objective="reg:squarederror",
+                ),
+                {"n_estimators": count, "max_depth": depth, "learning_rate": 0.05},
+            )
+            for count in (300, 500)
+            for depth in (3, 5)
+        ],
+    }
+
+
+def fit_and_evaluate(
+    frame: pd.DataFrame, features: list[str], label: str, unit: str
+) -> tuple[object, dict]:
     development = frame[frame.system_id != HOLDOUT_SYSTEM].copy()
     unseen = frame[frame.system_id == HOLDOUT_SYSTEM].copy()
     train, validation, test = split_dates(development)
-    candidates = [
-        {"n_estimators": 250, "max_depth": 12, "min_samples_leaf": 2},
-        {"n_estimators": 300, "max_depth": 16, "min_samples_leaf": 1},
-    ]
-    best = None
-    for params in candidates:
-        model = RandomForestRegressor(**params, random_state=42, n_jobs=-1).fit(train[features], train[label])
-        loss = mean_absolute_error(validation[label], model.predict(validation[features]))
-        if best is None or loss < best[0]:
-            best = (loss, model, params)
-    assert best is not None
-    model = best[1]
+    normalized_label = train[label] / train["capacity_kwp"]
+    fitted: dict[str, tuple[float, CapacityScaledRegressor, dict]] = {}
+    for name, candidates in candidate_estimators().items():
+        best: tuple[float, CapacityScaledRegressor, dict] | None = None
+        for estimator, params in candidates:
+            estimator.fit(train[features], normalized_label)
+            model = CapacityScaledRegressor(
+                estimator,
+                max_yield_per_kwp=1.0 if unit == "kw" else None,
+            )
+            loss = float(
+                mean_absolute_error(validation[label], model.predict(validation[features]))
+            )
+            if best is None or loss < best[0]:
+                best = (loss, model, params)
+        assert best is not None
+        fitted[name] = best
+
+    selected = min(fitted, key=lambda name: fitted[name][0])
+    selected_model = fitted[selected][1]
+    candidate_results = {}
+    for name, (validation_mae, model, params) in fitted.items():
+        candidate_results[name] = {
+            "validation_mae": round(validation_mae, 4),
+            "parameters": params,
+            "test": score(test[label], model.predict(test[features]), unit),
+            "unseen_system": score(unseen[label], model.predict(unseen[features]), unit),
+        }
     report = {
-        "validation_mae": round(float(best[0]), 4), "parameters": best[2],
-        "test": score(test[label], np.clip(model.predict(test[features]), 0, None), unit),
-        "unseen_system": score(unseen[label], np.clip(model.predict(unseen[features]), 0, None), unit),
+        "selected_model": selected,
+        "validation_mae": round(float(fitted[selected][0]), 4),
+        "parameters": fitted[selected][2],
+        "test": candidate_results[selected]["test"],
+        "unseen_system": candidate_results[selected]["unseen_system"],
         "holdout_system_id": HOLDOUT_SYSTEM,
+        "candidates": candidate_results,
     }
-    return model, report
+    return selected_model, report
 
 
 def main() -> None:
@@ -124,12 +242,16 @@ def main() -> None:
     }
     args.output.mkdir(parents=True, exist_ok=True)
     joblib.dump({
-        "model": hourly_model, "model_name": "random_forest", "model_version": "residential-pvdaq-hourly-v1",
+        "model": hourly_model,
+        "model_name": hourly_report["selected_model"],
+        "model_version": f"residential-hourly-{hourly_report['selected_model']}-v2",
         "feature_names": HOURLY_FEATURES,
         "metadata": {**common_metadata, "target": "power_kw", "target_unit": "kW measured hourly mean"},
     }, args.output / "hourly_capacity_model.joblib")
     joblib.dump({
-        "model": daily_model, "model_name": "random_forest", "model_version": "residential-pvdaq-daily-v1",
+        "model": daily_model,
+        "model_name": daily_report["selected_model"],
+        "model_version": f"residential-daily-{daily_report['selected_model']}-v2",
         "feature_names": DAILY_FEATURES,
         "metadata": {**common_metadata, "target": "energy_kwh", "target_unit": "kWh/day from measured hourly power"},
     }, args.output / "daily_model.joblib")

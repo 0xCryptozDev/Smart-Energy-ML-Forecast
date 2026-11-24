@@ -20,23 +20,23 @@ export default function SolarArt() {
       {/* เส้นพื้น */}
       <path
         d="M14 206H366"
-        stroke="#d8d3c2"
+        stroke="#475569"
         strokeWidth="2"
         strokeLinecap="round"
       />
 
       {/* แผงหลัง — เล็กกว่า สูงขึ้น (ให้ความลึกแบบ isometric อย่างง่าย) */}
       <g>
-        <path d="M218 116h88l24 24h-88z" fill="#26303f" />
+        <path d="M218 116h88l24 24h-88z" fill="#1e293b" />
         <path
           d="M240 116v18m22-18v18m22-18v18M240 134h90"
-          stroke="#4a576e"
+          stroke="#64748b"
           strokeWidth="1.2"
         />
-        <path d="M218 116h88l24 24h-88z" stroke="#e6e2d3" strokeWidth="1.4" />
+        <path d="M218 116h88l24 24h-88z" stroke="#94a3b8" strokeWidth="1.4" />
         <path
           d="M250 140v60m40-60v60"
-          stroke="#b0aa96"
+          stroke="#64748b"
           strokeWidth="2.4"
           strokeLinecap="round"
         />
@@ -44,19 +44,19 @@ export default function SolarArt() {
 
       {/* แผงหน้า — แผงใหญ่ 6 ช่อง พร้อมขาตั้งถึงพื้น */}
       <g>
-        <path d="M40 130h174l48 48H88z" fill="#26303f" />
+        <path d="M40 130h174l48 48H88z" fill="#1e293b" />
         {/* เส้นแบ่งแถวนอน (ไล่ขอบเอียงของ parallelogram) */}
-        <path d="M56 146h174M72 162h174" stroke="#4a576e" strokeWidth="1.2" />
+        <path d="M56 146h174M72 162h174" stroke="#64748b" strokeWidth="1.2" />
         {/* เส้นแบ่งช่องลงลึกตามมุมเอียง */}
         <path
           d="M83.5 130l48 48M127 130l48 48M170.5 130l48 48"
-          stroke="#4a576e"
+          stroke="#64748b"
           strokeWidth="1.2"
         />
-        <path d="M40 130h174l48 48H88z" stroke="#e6e2d3" strokeWidth="1.4" />
+        <path d="M40 130h174l48 48H88z" stroke="#94a3b8" strokeWidth="1.4" />
         <path
           d="M76 178v28m162-28v28"
-          stroke="#b0aa96"
+          stroke="#64748b"
           strokeWidth="2.6"
           strokeLinecap="round"
         />
@@ -64,7 +64,7 @@ export default function SolarArt() {
 
       {/* กล่องอินเวอร์เตอร์เล็ก ๆ ปิดท้ายองค์ประกอบโรงไฟฟ้า */}
       <g>
-        <rect x="322" y="172" width="26" height="34" rx="4" fill="#e6e2d3" />
+        <rect x="322" y="172" width="26" height="34" rx="4" fill="#e2e8f0" />
         <rect
           x="328"
           y="180"
@@ -76,7 +76,7 @@ export default function SolarArt() {
         />
         <path
           d="M328 194h14"
-          stroke="#b0aa96"
+          stroke="#94a3b8"
           strokeWidth="2"
           strokeLinecap="round"
         />
