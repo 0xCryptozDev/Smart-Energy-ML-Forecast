@@ -26,8 +26,8 @@ export default function InvestmentVisuals({ result }) {
       <article className="card compact-chart-card">
         <div className="card-header">
           <div>
-            <h2>ความเชื่อมั่นของโมเดล</h2>
-            <p className="card-sub">ความน่าจะเป็นที่ถูกจัดว่าอยู่ในเกณฑ์อ้างอิง</p>
+            <h2>ความคุ้มทุน %</h2>
+            <p className="card-sub">สัดส่วนความน่าจะเป็นที่โมเดลจัดว่าอยู่ในเกณฑ์คุ้มทุน</p>
           </div>
         </div>
         <div className="donut-wrap">
@@ -52,7 +52,7 @@ export default function InvestmentVisuals({ result }) {
           </ResponsiveContainer>
           <div className="donut-center" aria-hidden="true">
             <strong>{probabilityPct.toFixed(1)}%</strong>
-            <span>ความเชื่อมั่น</span>
+            <span>ความคุ้มทุน</span>
           </div>
         </div>
       </article>

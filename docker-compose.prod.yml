@@ -1,0 +1,83 @@
+name: solarml
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: solarml-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+    volumes:
+      - solarml_pgdata:/var/lib/postgresql/data
+    networks:
+      - solarml_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    security_opt:
+      - no-new-privileges:true
+
+  backend:
+    build:
+      context: ./backend
+    container_name: solarml-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      OPEN_METEO_BASE_URL: https://api.open-meteo.com/v1/forecast
+      MODEL_ARTIFACTS_DIR: /app/ml_artifacts
+      APP_TIMEZONE: Asia/Bangkok
+      FRONTEND_ORIGINS: https://solarml.jarukit.dev
+    expose:
+      - "8000"
+    volumes:
+      - ./ml/artifacts:/app/ml_artifacts:ro
+    networks:
+      solarml_internal:
+      npm_default:
+        aliases:
+          - solarml-api
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    security_opt:
+      - no-new-privileges:true
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        VITE_API_BASE_URL: https://api.jarukit.dev
+    container_name: solarml-web
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      npm_default:
+        aliases:
+          - solarml-web
+    depends_on:
+      backend:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  solarml_internal:
+    driver: bridge
+    internal: true
+  npm_default:
+    external: true
+
+volumes:
+  solarml_pgdata:

@@ -34,6 +34,7 @@ from app.db.models import (
     ForecastDaily,
     ForecastHourly,
     ForecastRun,
+    InvestmentEstimate,
     Location,
     ModelMetrics,
     SolarSystemConfig,
@@ -221,6 +222,38 @@ def _require_loaded_service(http_request: Request) -> ForecastingService:
     return service
 
 
+def _investment_response(
+    estimate: InvestmentEstimate, province_name: str
+) -> InvestmentResponse:
+    """Map a saved estimate to the public response without recalculating outputs."""
+    return InvestmentResponse(
+        investment_id=str(estimate.id),
+        forecast_id=(
+            str(estimate.forecast_run_id)
+            if estimate.forecast_run_id is not None
+            else None
+        ),
+        province=province_name,
+        province_code=estimate.province_code,
+        system_capacity_kwp=estimate.system_capacity_kwp,
+        installation_cost_thb=estimate.installation_cost_thb,
+        monthly_electricity_bill_thb=estimate.monthly_electricity_bill_thb,
+        electricity_rate_thb_per_kwh=estimate.electricity_rate_thb_per_kwh,
+        self_consumption_pct=estimate.self_consumption_pct,
+        roof_shading_pct=estimate.roof_shading_pct,
+        roof_orientation=estimate.roof_orientation,
+        model_name=estimate.model_name,
+        model_version=estimate.model_version,
+        annual_generation_kwh=estimate.annual_generation_kwh,
+        annual_savings_thb=estimate.annual_savings_thb,
+        payback_years=estimate.payback_years,
+        worthwhile_probability=estimate.worthwhile_probability,
+        is_worthwhile=estimate.is_worthwhile,
+        disclaimer=estimate.disclaimer,
+        created_at=estimate.created_at,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -271,7 +304,9 @@ def get_model_capabilities(http_request: Request) -> dict:
     response_model=InvestmentResponse,
 )
 def estimate_investment(
-    request: InvestmentRequest, http_request: Request
+    request: InvestmentRequest,
+    http_request: Request,
+    db: Session = Depends(db_session),
 ) -> InvestmentResponse:
     """Estimate household solar value using the trained model only.
 
@@ -288,6 +323,42 @@ def estimate_investment(
             ),
         )
     location = _find_province(request.province_code)
+    linked_run: ForecastRun | None = None
+    if request.forecast_id is not None:
+        try:
+            run_id = int(request.forecast_id)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail="Forecast run not found") from exc
+        try:
+            linked_run = (
+                db.query(ForecastRun)
+                .options(
+                    joinedload(ForecastRun.system_config).joinedload(
+                        SolarSystemConfig.location
+                    )
+                )
+                .filter(ForecastRun.id == run_id)
+                .one_or_none()
+            )
+        except sqlalchemy_exc.SQLAlchemyError as exc:
+            logger.error("Failed to load linked forecast run %s: %s", run_id, exc)
+            raise HTTPException(status_code=503, detail="Database is unavailable") from exc
+        if linked_run is None:
+            raise HTTPException(status_code=404, detail="Forecast run not found")
+        linked_config = linked_run.system_config
+        if (
+            linked_config.location.province_code != request.province_code
+            or not math.isclose(
+                linked_config.capacity_kwp,
+                request.system_capacity_kwp,
+                rel_tol=0,
+                abs_tol=1e-6,
+            )
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Province and system capacity must match the linked forecast run",
+            )
     features = pd.DataFrame(
         [
             {
@@ -328,8 +399,17 @@ def estimate_investment(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Investment model target metadata is missing or incompatible",
         )
-    return InvestmentResponse(
-        province=str(location["province_name_th"]),
+    disclaimer = str(service.investment.metadata.get("disclaimer") or DEFAULT_DISCLAIMER)
+    estimate = InvestmentEstimate(
+        forecast_run=linked_run,
+        province_code=request.province_code,
+        system_capacity_kwp=request.system_capacity_kwp,
+        installation_cost_thb=request.installation_cost_thb,
+        monthly_electricity_bill_thb=request.monthly_electricity_bill_thb,
+        electricity_rate_thb_per_kwh=request.electricity_rate_thb_per_kwh,
+        self_consumption_pct=request.self_consumption_pct,
+        roof_shading_pct=request.roof_shading_pct,
+        roof_orientation=request.roof_orientation,
         model_name=service.investment.model_name,
         model_version=service.investment.model_version,
         annual_generation_kwh=float(predicted[0, 0]),
@@ -337,8 +417,20 @@ def estimate_investment(
         payback_years=float(predicted[0, 2]),
         worthwhile_probability=float(probability[0]),
         is_worthwhile=bool(predicted_class[0]),
-        disclaimer=str(service.investment.metadata.get("disclaimer") or DEFAULT_DISCLAIMER),
+        disclaimer=disclaimer,
     )
+    try:
+        db.add(estimate)
+        db.commit()
+        db.refresh(estimate)
+    except sqlalchemy_exc.SQLAlchemyError as exc:
+        db.rollback()
+        logger.error("Failed to persist investment estimate: %s", exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Failed to save the investment estimate to history",
+        ) from exc
+    return _investment_response(estimate, str(location["province_name_th"]))
 
 
 @api_router.get("/models/evaluation", tags=["models"])
@@ -711,7 +803,8 @@ def list_forecasts(
             db.query(ForecastRun)
             .options(
                 # โหลด config + location แบบ join เดียว กัน N+1 ตอน access ใน items
-                joinedload(ForecastRun.system_config).joinedload(SolarSystemConfig.location)
+                joinedload(ForecastRun.system_config).joinedload(SolarSystemConfig.location),
+                joinedload(ForecastRun.investment_estimates),
             )
             .order_by(ForecastRun.id.desc())
         )
@@ -734,6 +827,8 @@ def list_forecasts(
             "status": run.status,
             "weather_source": run.weather_source,
             "created_at": _iso_bangkok(run.forecast_created_at),
+            "investment_count": len(run.investment_estimates),
+            "has_investment": bool(run.investment_estimates),
         }
         for run in runs
     ]
@@ -759,7 +854,19 @@ def get_forecast(
         ) from exc
 
     try:
-        run = db.get(ForecastRun, run_id)
+        run = (
+            db.query(ForecastRun)
+            .options(
+                joinedload(ForecastRun.system_config).joinedload(
+                    SolarSystemConfig.location
+                ),
+                joinedload(ForecastRun.hourly_predictions),
+                joinedload(ForecastRun.daily_predictions),
+                joinedload(ForecastRun.investment_estimates),
+            )
+            .filter(ForecastRun.id == run_id)
+            .one_or_none()
+        )
     except sqlalchemy_exc.SQLAlchemyError as exc:
         logger.error("Failed to load forecast run %s: %s", run_id, exc)
         raise HTTPException(
@@ -794,6 +901,11 @@ def get_forecast(
             for row in hourly_rows
         ]
     )
+    investment_rows = sorted(
+        run.investment_estimates,
+        key=lambda row: (row.created_at, row.id),
+        reverse=True,
+    )
 
     return ForecastResponse(
         forecast_id=str(run.id),
@@ -803,6 +915,10 @@ def get_forecast(
         hourly=hourly,
         daily=daily,
         recommended_hours=[Recommendation(**item) for item in recommended],
+        investments=[
+            _investment_response(row, run.system_config.location.province_name_th)
+            for row in investment_rows
+        ],
         disclaimer=_response_disclaimer(http_request),
     )
 

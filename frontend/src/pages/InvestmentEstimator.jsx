@@ -6,16 +6,18 @@ import InvestmentVisuals from '../components/InvestmentVisuals.jsx'
 import ScenarioComparisonChart from '../components/ScenarioComparisonChart.jsx'
 import { friendlyModelName } from '../utils/modelLabels.js'
 import SolarCapacityInput from '../components/SolarCapacityInput.jsx'
+import SelfConsumptionPicker from '../components/SelfConsumptionPicker.jsx'
 import InvestmentScene3D from '../components/InvestmentScene3D.jsx'
+import SystemAlert from '../components/SystemAlert.jsx'
 
 const INITIAL_FORM = {
   province_code: '',
   system_capacity_kwp: 3,
-  installation_cost_thb: 145000,
-  monthly_electricity_bill_thb: 3200,
-  electricity_rate_thb_per_kwh: 4.2,
-  self_consumption_pct: 70,
-  roof_shading_pct: 10,
+  installation_cost_thb: '',
+  monthly_electricity_bill_thb: '',
+  electricity_rate_thb_per_kwh: '',
+  self_consumption_pct: '',
+  roof_shading_pct: '',
   roof_orientation: 'south',
 }
 
@@ -24,6 +26,15 @@ const ORIENTATIONS = [
   ['east_west', 'ตะวันออก / ตะวันตก'],
   ['flat', 'หลังคาราบ'],
   ['north', 'ทิศเหนือ'],
+]
+
+const REQUIRED_NUMBER_FIELDS = [
+  ['system_capacity_kwp', 'ขนาดระบบ', 1, 6],
+  ['installation_cost_thb', 'ราคาติดตั้งรวม', 37000, 373000],
+  ['monthly_electricity_bill_thb', 'ค่าไฟเฉลี่ยต่อเดือน', 800, 12000],
+  ['electricity_rate_thb_per_kwh', 'ค่าไฟต่อหน่วย', 3.2, 6.5],
+  ['self_consumption_pct', 'สัดส่วนใช้ไฟเอง', 30, 95],
+  ['roof_shading_pct', 'เงาบังหลังคา', 0, 40],
 ]
 
 function number(value, digits = 0) {
@@ -35,13 +46,28 @@ function number(value, digits = 0) {
     : '-'
 }
 
-export default function InvestmentEstimator() {
+export default function InvestmentEstimator({ initialContext = null }) {
   const [locations, setLocations] = useState([])
   const [form, setForm] = useState(INITIAL_FORM)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [invalidField, setInvalidField] = useState(null)
   const [scenarios, setScenarios] = useState([])
+  const linkedToForecast = Boolean(initialContext?.forecastId)
+
+  useEffect(() => {
+    if (!linkedToForecast) return
+    setForm({
+      ...INITIAL_FORM,
+      province_code: initialContext.provinceCode ?? '',
+      system_capacity_kwp: initialContext.capacityKwp ?? 3,
+    })
+    setResult(null)
+    setScenarios([])
+    setError(null)
+    setInvalidField(null)
+  }, [initialContext?.handoffKey, linkedToForecast])
 
   useEffect(() => {
     let cancelled = false
@@ -62,21 +88,61 @@ export default function InvestmentEstimator() {
   }, [])
 
   function update(event) {
-    const { name, value, type } = event.target
+    const { name, value } = event.target
     setForm((current) => ({
       ...current,
-      [name]: type === 'number' ? Number(value) : value,
+      [name]: value,
     }))
+    if (invalidField === name) setInvalidField(null)
   }
 
   async function submit(event) {
     event.preventDefault()
+    if (!form.province_code) {
+      setInvalidField('province_code')
+      setError('กรุณาเลือกจังหวัดที่ติดตั้ง')
+      return
+    }
+    for (const [name, label, min, max] of REQUIRED_NUMBER_FIELDS) {
+      const rawValue = form[name]
+      const value = Number(rawValue)
+      if (rawValue === '' || !Number.isFinite(value)) {
+        setInvalidField(name)
+        setError(`กรุณากรอก${label}`)
+        requestAnimationFrame(() => {
+          const target = name === 'system_capacity_kwp'
+            ? document.getElementById('investment-capacity-kwp')
+            : document.querySelector(`[name="${name}"]`)
+          target?.focus()
+        })
+        return
+      }
+      if (value < min || value > max) {
+        setInvalidField(name)
+        setError(`${label}ต้องอยู่ระหว่าง ${min.toLocaleString('th-TH')}–${max.toLocaleString('th-TH')}`)
+        requestAnimationFrame(() => {
+          const target = name === 'system_capacity_kwp'
+            ? document.getElementById('investment-capacity-kwp')
+            : document.querySelector(`[name="${name}"]`)
+          target?.focus()
+        })
+        return
+      }
+    }
     setLoading(true)
     setError(null)
+    setInvalidField(null)
     try {
       const request = {
-        ...form,
+        forecast_id: initialContext?.forecastId ?? null,
+        province_code: form.province_code,
         system_capacity_kwp: Number(form.system_capacity_kwp),
+        installation_cost_thb: Number(form.installation_cost_thb),
+        monthly_electricity_bill_thb: Number(form.monthly_electricity_bill_thb),
+        electricity_rate_thb_per_kwh: Number(form.electricity_rate_thb_per_kwh),
+        self_consumption_pct: Number(form.self_consumption_pct),
+        roof_shading_pct: Number(form.roof_shading_pct),
+        roof_orientation: form.roof_orientation,
       }
       const nextResult = await postInvestmentEstimate(request)
       setResult(nextResult)
@@ -109,8 +175,11 @@ export default function InvestmentEstimator() {
     <>
       <section className="investment-hero-3d">
         <div className="investment-hero-copy">
-          <span className="investment-hero-eyebrow"><i aria-hidden="true" /> Solar Investment Intelligence</span>
-          <h1>ประเมินความคุ้มทุนติดโซลาร์บ้าน</h1>
+          <span className="investment-hero-eyebrow"><i aria-hidden="true" /> แบบจำลองการลงทุนโซลาร์สำหรับบ้าน</span>
+          <h1>
+            <span>ประเมินความคุ้มทุน</span>
+            <span>ติดโซลาร์บ้าน</span>
+          </h1>
           <p>
             กรอกข้อมูลจากบิลค่าไฟและใบเสนอราคา แล้วให้โมเดล ML ทำนายผลผลิต เงินประหยัด และปีคืนทุน
           </p>
@@ -124,7 +193,7 @@ export default function InvestmentEstimator() {
       </section>
 
       <div className="investment-layout">
-        <form className="card investment-form" onSubmit={submit}>
+        <form className="card investment-form" onSubmit={submit} noValidate>
           <div className="investment-form-header">
             <div>
               <span className="eyebrow">ข้อมูลสำหรับโมเดล</span>
@@ -134,13 +203,26 @@ export default function InvestmentEstimator() {
             <span className="investment-form-badge">3 ขั้นตอน</span>
           </div>
 
+          {linkedToForecast && (
+            <div className="investment-handoff-note" role="status">
+              <span>ต่อจากผลพยากรณ์รอบ #{initialContext.forecastId}</span>
+              <strong>
+                {initialContext.provinceName ?? selectedLocation?.province_name_th ?? 'จังหวัดเดิม'} ·{' '}
+                {Number(initialContext.capacityKwp).toLocaleString('th-TH')} kWp
+              </strong>
+              <small>จังหวัดและขนาดระบบถูกยึดตามรอบพยากรณ์ ค่าใช้จ่ายด้านล่างให้กรอกจากข้อมูลจริงของคุณ</small>
+            </div>
+          )}
+
+          <p className="required-note"><span aria-hidden="true">*</span> จำเป็นต้องกรอก</p>
+
           <fieldset className="form-section">
             <legend><span>1</span> พื้นที่และขนาดระบบ</legend>
             <div className="form-grid form-grid-single">
               <label className="field">
-                จังหวัด
+                <span>จังหวัด <RequiredMark /></span>
                 <span className="field-control">
-                  <select name="province_code" value={form.province_code} onChange={update} required>
+                  <select name="province_code" value={form.province_code} onChange={update} required disabled={linkedToForecast || loading} aria-invalid={invalidField === 'province_code' || undefined}>
                     {locations.map((location) => (
                       <option key={location.province_code} value={location.province_code}>
                         {location.province_name_th}
@@ -153,10 +235,15 @@ export default function InvestmentEstimator() {
             </div>
             <SolarCapacityInput
               value={form.system_capacity_kwp}
-              onChange={(value) => setForm((current) => ({ ...current, system_capacity_kwp: value }))}
+              onChange={(value) => {
+                setForm((current) => ({ ...current, system_capacity_kwp: value }))
+                if (invalidField === 'system_capacity_kwp') setInvalidField(null)
+              }}
               min={1}
               max={6}
               disabled={loading}
+              locked={linkedToForecast}
+              invalid={invalidField === 'system_capacity_kwp'}
               idPrefix="investment-capacity"
             />
           </fieldset>
@@ -164,19 +251,27 @@ export default function InvestmentEstimator() {
           <fieldset className="form-section">
             <legend><span>2</span> ค่าใช้จ่ายและการใช้ไฟ</legend>
             <div className="form-grid">
-              <NumberField label="ราคาติดตั้งรวม (บาท)" hint="จากใบเสนอราคารวมอุปกรณ์" name="installation_cost_thb" value={form.installation_cost_thb} min={37000} max={373000} step={1000} onChange={update} />
-              <NumberField label="ค่าไฟเฉลี่ยต่อเดือน (บาท)" hint="ใช้ค่าเฉลี่ย 3–6 เดือน" name="monthly_electricity_bill_thb" value={form.monthly_electricity_bill_thb} min={800} max={12000} step={100} onChange={update} />
-              <NumberField label="ค่าไฟต่อหน่วย (บาท/kWh)" hint="ดูจากบิลล่าสุด" name="electricity_rate_thb_per_kwh" value={form.electricity_rate_thb_per_kwh} min={3.2} max={6.5} step={0.1} onChange={update} />
-              <NumberField label="สัดส่วนใช้ไฟเอง (%)" hint="สูงเมื่อใช้ไฟช่วงกลางวันมาก" name="self_consumption_pct" value={form.self_consumption_pct} min={30} max={95} step={1} onChange={update} />
+              <NumberField invalid={invalidField === 'installation_cost_thb'} label="ราคาติดตั้งรวม (บาท)" hint="จากใบเสนอราคารวมอุปกรณ์" placeholder="เช่น 145000" name="installation_cost_thb" value={form.installation_cost_thb} min={37000} max={373000} step={1000} onChange={update} />
+              <NumberField invalid={invalidField === 'monthly_electricity_bill_thb'} label="ค่าไฟเฉลี่ยต่อเดือน (บาท)" hint="ใช้ค่าเฉลี่ย 3–6 เดือน" placeholder="เช่น 3200" name="monthly_electricity_bill_thb" value={form.monthly_electricity_bill_thb} min={800} max={12000} step={100} onChange={update} />
+              <NumberField invalid={invalidField === 'electricity_rate_thb_per_kwh'} label="ค่าไฟต่อหน่วย (บาท/kWh)" hint="ดูจากบิลล่าสุด" placeholder="เช่น 4.20" name="electricity_rate_thb_per_kwh" value={form.electricity_rate_thb_per_kwh} min={3.2} max={6.5} step={0.1} onChange={update} />
             </div>
+            <SelfConsumptionPicker
+              value={form.self_consumption_pct}
+              invalid={invalidField === 'self_consumption_pct'}
+              disabled={loading}
+              onChange={(value) => {
+                setForm((current) => ({ ...current, self_consumption_pct: value }))
+                if (invalidField === 'self_consumption_pct') setInvalidField(null)
+              }}
+            />
           </fieldset>
 
           <fieldset className="form-section">
             <legend><span>3</span> สภาพหลังคา</legend>
             <div className="form-grid">
-              <NumberField label="เงาบังหลังคาโดยประมาณ (%)" hint="0% คือไม่มีเงาบัง" name="roof_shading_pct" value={form.roof_shading_pct} min={0} max={40} step={1} onChange={update} />
+              <NumberField invalid={invalidField === 'roof_shading_pct'} label="เงาบังหลังคาโดยประมาณ (%)" hint="0% คือไม่มีเงาบัง" placeholder="เช่น 10" name="roof_shading_pct" value={form.roof_shading_pct} min={0} max={40} step={1} onChange={update} />
               <label className="field">
-                ทิศหลังคาหลัก
+                <span>ทิศหลังคาหลัก <RequiredMark /></span>
                 <span className="field-control">
                   <select name="roof_orientation" value={form.roof_orientation} onChange={update}>
                     {ORIENTATIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -191,16 +286,21 @@ export default function InvestmentEstimator() {
           <button className="button-primary" type="submit" disabled={loading || !form.province_code}>
             {loading ? 'โมเดลกำลังประเมิน…' : 'ประเมินด้วยโมเดล ML'}
           </button>
-          {error && <p className="state-error" role="alert">ประเมินไม่สำเร็จ: {error}</p>}
+          {error && <SystemAlert>{error}</SystemAlert>}
         </form>
 
-        <section className="investment-results" aria-live="polite">
+        <section className={`investment-results${result ? '' : ' is-empty'}`} aria-live="polite">
           {!result && !loading && (
             <div className="card investment-empty-state">
               <div className="empty-orbit" aria-hidden="true"><span>฿</span></div>
               <span className="eyebrow">รอข้อมูลจากคุณ</span>
               <h2>ผลประเมินจะแสดงตรงนี้</h2>
               <p>กรอกข้อมูลทั้ง 3 ขั้นตอนแล้วกด “ประเมินด้วยโมเดล ML” เพื่อดูผลผลิต เงินประหยัด และระยะคืนทุน</p>
+              <ul className="empty-prep-list">
+                <li><strong>ใบเสนอราคา</strong><small>ราคาติดตั้งรวมและขนาดแผงรวม (kWp)</small></li>
+                <li><strong>บิลค่าไฟ</strong><small>ค่าเฉลี่ย 3–6 เดือนล่าสุด และค่าไฟต่อหน่วย</small></li>
+                <li><strong>บ้านของคุณ</strong><small>ลักษณะใช้ไฟกลางวัน ทิศหลังคา และเงาบัง</small></li>
+              </ul>
               <div className="empty-result-list">
                 <span>ผลผลิตต่อปี</span>
                 <span>เงินประหยัด</span>
@@ -259,14 +359,18 @@ export default function InvestmentEstimator() {
   )
 }
 
-function NumberField({ label, hint, ...props }) {
+function NumberField({ label, hint, invalid = false, ...props }) {
   return (
     <label className="field">
-      {label}
-      <span className="field-control"><input type="number" required {...props} /></span>
+      <span>{label} <RequiredMark /></span>
+      <span className="field-control"><input type="number" required aria-invalid={invalid || undefined} {...props} /></span>
       {hint && <small className="field-hint">{hint}</small>}
     </label>
   )
+}
+
+function RequiredMark() {
+  return <span className="required-mark" aria-hidden="true">*</span>
 }
 
 function Kpi({ label, value, unit }) {

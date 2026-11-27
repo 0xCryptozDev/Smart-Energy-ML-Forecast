@@ -1,5 +1,8 @@
-# Repo นี้เป็น private — ข้อมูล (data/), .env และ ml/artifacts/ commit ไว้ใน repo ได้
-# ignore เฉพาะของที่ generate แล้วสร้างใหม่ได้เท่านั้น
+# Local and production secrets must never be committed.
+.env
+.env.*
+!.env.example
+VPS.md
 
 # Python cache / virtualenv
 __pycache__/

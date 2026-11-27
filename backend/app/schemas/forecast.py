@@ -79,6 +79,31 @@ class Recommendation(BaseModel):
     )
 
 
+class InvestmentRecord(BaseModel):
+    """ผลประเมินพร้อม inputs สำหรับแสดงย้อนหลังในรอบพยากรณ์เดียวกัน"""
+
+    investment_id: str
+    forecast_id: str | None = None
+    province: str
+    province_code: str
+    system_capacity_kwp: float
+    installation_cost_thb: float
+    monthly_electricity_bill_thb: float
+    electricity_rate_thb_per_kwh: float
+    self_consumption_pct: float
+    roof_shading_pct: float
+    roof_orientation: Literal["south", "east_west", "flat", "north"]
+    model_name: str
+    model_version: str
+    annual_generation_kwh: float
+    annual_savings_thb: float
+    payback_years: float
+    worthwhile_probability: float = Field(..., ge=0, le=1)
+    is_worthwhile: bool
+    disclaimer: str
+    created_at: dt.datetime
+
+
 class ForecastResponse(BaseModel):
     """Response ของ POST /api/v1/forecasts และ GET /api/v1/forecasts/{id} (ตาม §12)"""
 
@@ -93,6 +118,10 @@ class ForecastResponse(BaseModel):
         default_factory=list,
         description="ช่วงเวลาแนะนำใช้ไฟ จากการจัดอันดับผลรายชั่วโมง",
     )
+    investments: list[InvestmentRecord] = Field(
+        default_factory=list,
+        description="ผลประเมินความคุ้มทุนทั้งหมดที่ต่อจากรอบพยากรณ์นี้",
+    )
     disclaimer: str = Field(
         default=DEFAULT_DISCLAIMER,
         description="ข้อความแจ้งข้อจำกัดของโมเดล (FR-08) — ใช้จาก artifact metadata "
@@ -103,6 +132,10 @@ class ForecastResponse(BaseModel):
 class InvestmentRequest(BaseModel):
     """Inputs a homeowner can obtain from a bill, quote and roof survey."""
 
+    forecast_id: str | None = Field(
+        default=None,
+        description="รอบพยากรณ์ต้นทาง ถ้ามาจากปุ่มประเมินความคุ้มทุนต่อ",
+    )
     province_code: str = Field(..., min_length=2, max_length=2, examples=["10"])
     system_capacity_kwp: float = Field(..., ge=1.0, le=6.0, examples=[3.0])
     installation_cost_thb: float = Field(..., ge=37000, le=373000, examples=[145000])
@@ -115,15 +148,5 @@ class InvestmentRequest(BaseModel):
     )
 
 
-class InvestmentResponse(BaseModel):
+class InvestmentResponse(InvestmentRecord):
     """All numeric estimates come from the investment model artifact."""
-
-    province: str
-    model_name: str
-    model_version: str
-    annual_generation_kwh: float
-    annual_savings_thb: float
-    payback_years: float
-    worthwhile_probability: float = Field(..., ge=0, le=1)
-    is_worthwhile: bool
-    disclaimer: str

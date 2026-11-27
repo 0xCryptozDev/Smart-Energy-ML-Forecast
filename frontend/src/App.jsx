@@ -17,7 +17,7 @@ const InvestmentEstimator = lazy(() => import('./pages/InvestmentEstimator.jsx')
 const NAV = [
   { id: 'dashboard', Icon: HomeIcon, label: 'ภาพรวมพยากรณ์' },
   { id: 'investment', Icon: SunIcon, label: 'ประเมินความคุ้มทุน' },
-  { id: 'history', Icon: ClockIcon, label: 'ประวัติพยากรณ์' },
+  { id: 'history', Icon: ClockIcon, label: 'ประวัติผลลัพธ์' },
   { id: 'evaluation', Icon: ChartIcon, label: 'ประเมินโมเดล' },
 ]
 
@@ -79,6 +79,7 @@ export default function App() {
     () => new URLSearchParams(window.location.search).get('preview') === '1'
   )
   const [activeTab, setActiveTab] = useState('dashboard')
+  const [investmentContext, setInvestmentContext] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [health, setHealth] = useState('checking')
   const sheetCloseRef = useRef(null)
@@ -115,7 +116,14 @@ export default function App() {
   }, [])
 
   function selectTab(id) {
+    if (id === 'investment') setInvestmentContext(null)
     setActiveTab(id)
+    setMenuOpen(false)
+  }
+
+  function continueToInvestment(context) {
+    setInvestmentContext({ ...context, handoffKey: Date.now() })
+    setActiveTab('investment')
     setMenuOpen(false)
   }
 
@@ -124,7 +132,7 @@ export default function App() {
   }, [activeTab])
 
   return (
-    <div className="layout">
+    <div className="layout" data-ambient="morning">
       <a href="#main-content" className="skip-link">
         ข้ามไปที่เนื้อหาหลัก
       </a>
@@ -142,7 +150,9 @@ export default function App() {
             </div>
           </div>
           <NavList activeTab={activeTab} onSelect={selectTab} />
-          <StatusPill health={health} />
+          <div className="topnav-actions">
+            <StatusPill health={health} />
+          </div>
         </div>
       </header>
 
@@ -154,16 +164,18 @@ export default function App() {
           </span>
           Solar Energy
         </span>
-        <button
-          type="button"
-          ref={menuButtonRef}
-          className="mobile-menu"
-          aria-expanded={menuOpen}
-          aria-label={menuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <AnimatedMenuIcon open={menuOpen} />
-        </button>
+        <span className="mobile-bar-actions">
+          <button
+            type="button"
+            ref={menuButtonRef}
+            className="mobile-menu"
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <AnimatedMenuIcon open={menuOpen} />
+          </button>
+        </span>
       </div>
 
       {menuOpen && (
@@ -217,11 +229,13 @@ export default function App() {
             {activeTab === 'dashboard' && (
               <Dashboard
                 preview={isPreview}
-                onOpenHistory={() => selectTab('history')}
+                onContinueInvestment={continueToInvestment}
               />
             )}
             {activeTab === 'history' && <History />}
-            {activeTab === 'investment' && <InvestmentEstimator />}
+            {activeTab === 'investment' && (
+              <InvestmentEstimator initialContext={investmentContext} />
+            )}
             {activeTab === 'evaluation' && <ModelEvaluation />}
           </div>
         </Suspense>

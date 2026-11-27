@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   getLocations,
   getModelCapabilities,
-  getForecastHistory,
   postForecast,
 } from '../services/api.js'
 import HourlyChart from '../components/HourlyChart.jsx'
@@ -16,6 +15,7 @@ import { useCountUp } from '../utils/useCountUp.js'
 import { ChevronDownIcon, LockIcon, RefreshIcon } from '../components/Icons.jsx'
 import SolarScene3D from '../components/SolarScene3D.jsx'
 import SolarCapacityInput from '../components/SolarCapacityInput.jsx'
+import SystemAlert from '../components/SystemAlert.jsx'
 import { SAMPLE_FORECAST } from '../preview/sampleForecast.js'
 import { friendlyModelName } from '../utils/modelLabels.js'
 
@@ -48,18 +48,6 @@ function timeLabel(iso) {
   })} น.`
 }
 
-/** เวลา + วันที่แบบอ่านง่าย (Asia/Bangkok) สำหรับรายการประวัติ */
-function formatRunTime(iso) {
-  if (typeof iso !== 'string') return '-'
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '-'
-  return date.toLocaleString('th-TH', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Asia/Bangkok',
-  })
-}
-
 /** เลขมีคอมมาพัน + ทศนิยม 1 ตำแหน่ง (kW / kWh) */
 function formatKw(value) {
   return Number.isFinite(value)
@@ -78,7 +66,10 @@ function formatKwh(value) {
  * ภาพรวมพยากรณ์ (Project.md §10.1 · ดีไซน์ Figma "Solar-Energy-UI")
  * แสดงผลเฉพาะค่าที่ได้จาก API จริง (Project.md §19 — ห้าม mock ค่าพยากรณ์ใน UI)
  */
-export default function Dashboard({ preview = false, onOpenHistory }) {
+export default function Dashboard({
+  preview = false,
+  onContinueInvestment,
+}) {
   const [locations, setLocations] = useState([])
   const [locationsError, setLocationsError] = useState(null)
   const [provinceCode, setProvinceCode] = useState('')
@@ -91,9 +82,12 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
   const [forecast, setForecast] = useState(preview ? SAMPLE_FORECAST : null)
   const [loading, setLoading] = useState(false)
   const [forecastError, setForecastError] = useState(null)
+  const [invalidField, setInvalidField] = useState(null)
   const [formLocked, setFormLocked] = useState(false)
   // forecast_id ของรอบที่เพิ่งกดพยากรณ์ — ใช้เลือกว่าครั้งนี้ "มาถึง" ด้วยโมชันหรือไม่
   const [freshId, setFreshId] = useState(null)
+  const firstChartRef = useRef(null)
+  const shouldRevealResultRef = useRef(false)
 
   // โหลดรายชื่อจังหวัดจาก GET /api/v1/locations
   useEffect(() => {
@@ -137,24 +131,31 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
     event.preventDefault()
     if (formLocked) return
     const capacity = Number(capacityKwp)
+    const capacityMin = Number(capabilities?.hourly_capacity_kwp_range?.[0] ?? 1)
+    const capacityMax = Number(capabilities?.hourly_capacity_kwp_range?.[1] ?? 6)
 
     if (!provinceCode) {
-      setForecastError('กรุณาเลือกจังหวัด')
+      setForecastError('กรุณาเลือกจังหวัดที่ต้องการพยากรณ์')
+      setInvalidField('province')
       return
     }
-    if (!Number.isFinite(capacity) || capacity <= 0) {
-      setForecastError('กรุณาเลือกขนาดระบบจากรายการที่รองรับ')
+    if (!Number.isFinite(capacity) || capacity < capacityMin || capacity > capacityMax) {
+      setForecastError(`ขนาดระบบต้องอยู่ระหว่าง ${capacityMin}–${capacityMax} kWp`)
+      setInvalidField('capacity')
+      requestAnimationFrame(() => document.getElementById('forecast-capacity-kwp')?.focus())
       return
     }
 
     setLoading(true)
     setForecastError(null)
+    setInvalidField(null)
     try {
       const result = await postForecast({
         province_code: provinceCode,
         system_capacity_kwp: capacity,
         forecast_days: forecastDays,
       })
+      shouldRevealResultRef.current = true
       setForecast(result)
       setFormLocked(true)
       // ผลใหม่จากปุ่มเท่านั้นที่ "มาถึง" ด้วยโมชัน — เปิดหน้า/สลับแท็บไม่ฉาก
@@ -168,11 +169,31 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
     }
   }
 
-  function handleNewForecast() {
+  useEffect(() => {
+    if (!forecast || !freshId || !shouldRevealResultRef.current) return undefined
+
+    const frame = requestAnimationFrame(() => {
+      firstChartRef.current?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+        block: 'start',
+      })
+      shouldRevealResultRef.current = false
+    })
+
+    return () => cancelAnimationFrame(frame)
+  }, [forecast, freshId])
+
+  function handleNewForecast(event) {
+    event?.preventDefault()
+    event?.stopPropagation()
+    shouldRevealResultRef.current = false
     setFormLocked(false)
     setForecast(null)
     setFreshId(null)
     setForecastError(null)
+    setInvalidField(null)
     requestAnimationFrame(() => {
       document.getElementById('forecast-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
@@ -181,24 +202,6 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
   const hasResult = forecast !== null
   const hourly = hasResult ? (forecast.hourly ?? []) : []
   const daily = hasResult ? (forecast.daily ?? []) : []
-
-  // รอบพยากรณ์ล่าสุด (ข้อมูลจริงจาก GET /forecasts) — เติมหน้าว่างก่อนพยากรณ์ครั้งแรก
-  // โหลดไม่ได้ก็ปล่อยเงียบ ๆ ไม่ให้บังงานหลักของหน้า
-  const [recentRuns, setRecentRuns] = useState(null)
-  useEffect(() => {
-    if (hasResult) return
-    let cancelled = false
-    getForecastHistory({ page: 1, page_size: 5 })
-      .then((data) => {
-        if (!cancelled) setRecentRuns(data)
-      })
-      .catch(() => {
-        if (!cancelled) setRecentRuns(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [hasResult])
 
   // "วันนี้" = วันแรกของผลรายวัน — peak คำนวณจากชั่วโมงของวันนั้นเท่านั้น
   const firstDate = daily[0]?.date ?? null
@@ -256,7 +259,10 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
       <header className="hero">
         <div className="hero-copy">
           <p className="hero-eyebrow"><span aria-hidden="true" /> Solar Intelligence สำหรับบ้านไทย</p>
-          <h1 className="hero-title">พยากรณ์ไฟฟ้าโซลาร์สำหรับบ้าน</h1>
+          <h1 className="hero-title">
+            <span>พยากรณ์ไฟฟ้าโซลาร์</span>
+            <span>สำหรับบ้าน</span>
+          </h1>
           <p className="hero-sub">
             ประเมินไฟที่บ้านผลิตได้ และเลือกเวลาใช้เครื่องใช้ไฟฟ้าให้เหมาะกับแดด
           </p>
@@ -274,10 +280,26 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
         </div>
       </header>
 
+      <section className="card forecast-guide" aria-labelledby="forecast-guide-title">
+        <div className="forecast-guide-heading">
+          <div>
+            <span className="eyebrow">คู่มือใช้งาน</span>
+            <h2 id="forecast-guide-title">เริ่มพยากรณ์ใน 3 ขั้นตอน</h2>
+          </div>
+          <p>ใช้เวลาไม่ถึงหนึ่งนาที</p>
+        </div>
+        <ol className="start-steps">
+          <li><span>1</span><div><strong>เลือกจังหวัด</strong><small>ใช้สภาพอากาศของพื้นที่</small></div></li>
+          <li><span>2</span><div><strong>ระบุขนาดระบบ</strong><small>เลือกขนาดยอดนิยมหรือกรอกเอง</small></div></li>
+          <li><span>3</span><div><strong>กดพยากรณ์</strong><small>ดูกราฟรายชั่วโมงและพลังงานรายวัน</small></div></li>
+        </ol>
+      </section>
+
       <form
         id="forecast-form"
         className={`card forecast-form${formLocked ? ' is-locked' : ''}`}
         onSubmit={handleSubmit}
+        noValidate
       >
         <div className="forecast-form-title">
           <div>
@@ -305,6 +327,7 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                 onChange={(event) => setProvinceCode(event.target.value)}
                 disabled={loading || formLocked || locationsError !== null}
                 aria-label="จังหวัด"
+                aria-invalid={invalidField === 'province' || undefined}
               >
                 {locationsError && (
                   <option value="">โหลดรายชื่อจังหวัดไม่สำเร็จ</option>
@@ -405,12 +428,15 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
             min={capabilities.hourly_capacity_kwp_range?.[0] ?? 1}
             max={capabilities.hourly_capacity_kwp_range?.[1] ?? 6}
             disabled={loading || formLocked}
+            invalid={invalidField === 'capacity'}
             idPrefix="forecast-capacity"
           />
         )}
       </form>
 
-      {capabilitiesError && <p role="alert" className="state-error">ไม่สามารถโหลดขนาดระบบที่โมเดลรองรับได้: {capabilitiesError}</p>}
+      {capabilitiesError && (
+        <SystemAlert title="โหลดข้อมูลขนาดระบบไม่สำเร็จ">{capabilitiesError}</SystemAlert>
+      )}
 
       <details className="model-note">
         <summary>ขอบเขตและข้อจำกัดของโมเดล</summary>
@@ -421,14 +447,10 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
       </details>
 
       {locationsError && (
-        <p role="alert" className="state-error">
-          ไม่สามารถโหลดรายชื่อจังหวัดได้: {locationsError}
-        </p>
+        <SystemAlert title="โหลดรายชื่อจังหวัดไม่สำเร็จ">{locationsError}</SystemAlert>
       )}
       {forecastError && (
-        <p role="alert" className="state-error">
-          เกิดข้อผิดพลาด: {forecastError}
-        </p>
+        <SystemAlert>{forecastError}</SystemAlert>
       )}
       {loading && !hasResult && (
         <div className="card results-skeleton" role="status">
@@ -446,60 +468,6 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
         <p className="state-loading" role="status">
           กำลังพยากรณ์รอบใหม่…
         </p>
-      )}
-
-      {!loading && !hasResult && !forecastError && (
-        <div className="empty-layout">
-          <div className="empty-main">
-            <article className="card getting-started">
-              <div className="card-header">
-                <div>
-                  <h2>เริ่มพยากรณ์ใน 3 ขั้นตอน</h2>
-                  <p className="card-sub">ใช้เวลาไม่ถึงหนึ่งนาที</p>
-                </div>
-              </div>
-              <ol className="start-steps">
-                <li><span>1</span><div><strong>เลือกจังหวัด</strong><small>ใช้สภาพอากาศของพื้นที่</small></div></li>
-                <li><span>2</span><div><strong>ระบุขนาดระบบ</strong><small>เลือกขนาดยอดนิยมหรือกรอกเอง</small></div></li>
-                <li><span>3</span><div><strong>กดพยากรณ์</strong><small>ดูกราฟรายชั่วโมงและพลังงานรายวัน</small></div></li>
-              </ol>
-            </article>
-          </div>
-
-          {Array.isArray(recentRuns?.items) && recentRuns.items.length > 0 && (
-            <aside className="card recent-runs">
-              <div className="card-header">
-                <div>
-                  <h2>รอบพยากรณ์ล่าสุด</h2>
-                  <p className="card-sub">
-                    {recentRuns.total ?? recentRuns.items.length}{' '}
-                    รายการในประวัติ
-                  </p>
-                </div>
-              </div>
-              {recentRuns.items.map((run) => (
-                <div className="recent-row" key={run.forecast_id}>
-                  <strong>{run.province ?? '-'}</strong>
-                  <span className="recent-meta">
-                    {formatRunTime(run.forecast_created_at ?? run.created_at)}
-                    {Number.isFinite(run.system_capacity_kwp)
-                      ? ` · ${run.system_capacity_kwp.toLocaleString('th-TH')} kWp`
-                      : ''}
-                  </span>
-                </div>
-              ))}
-              {typeof onOpenHistory === 'function' && (
-                <button
-                  type="button"
-                  className="button-secondary recent-more"
-                  onClick={onOpenHistory}
-                >
-                  ดูทั้งหมดในหน้าประวัติพยากรณ์
-                </button>
-              )}
-            </aside>
-          )}
-        </div>
       )}
 
       {hasResult && (
@@ -535,7 +503,7 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
           {/* คอลัมน์หลัก: กราฟทั้งสอง · rail ขวา: ค่าสำคัญ + ข้อจำกัด (blueprint ของ overview) */}
           <div className="results-grid">
             <div className="results-main">
-              <article className="card">
+              <article className="card forecast-first-chart" ref={firstChartRef}>
                 <div className="card-header">
                   <div>
                     <h2>กำลังผลิตรายชั่วโมง</h2>
@@ -556,6 +524,29 @@ export default function Dashboard({ preview = false, onOpenHistory }) {
                   </div>
                 </div>
                 <HourlyChart data={hourly} animate={isFresh} />
+              </article>
+
+              <article className="card forecast-next-step">
+                <div>
+                  <span className="eyebrow">ขั้นตอนถัดไป</span>
+                  <h2>ดูต่อว่าระบบนี้คุ้มทุนหรือไม่</h2>
+                  <p>
+                    ระบบจะนำจังหวัด ขนาดโซลาร์ และรอบพยากรณ์นี้ไปให้ คุณกรอกค่าใช้จ่ายจริงเพิ่มเองในหน้าถัดไป
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="button-primary"
+                  disabled={preview || typeof onContinueInvestment !== 'function'}
+                  onClick={() => onContinueInvestment({
+                    forecastId: forecast.forecast_id,
+                    provinceCode,
+                    provinceName: selectedProvince?.province_name_th ?? forecast.province,
+                    capacityKwp: forecast.system_capacity_kwp,
+                  })}
+                >
+                  ประเมินความคุ้มทุนต่อ
+                </button>
               </article>
 
               <article className="card">

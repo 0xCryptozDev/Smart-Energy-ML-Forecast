@@ -8,6 +8,7 @@
 from datetime import date, datetime
 
 from sqlalchemy import (
+    Boolean,
     JSON,
     Date,
     DateTime,
@@ -80,6 +81,43 @@ class ForecastRun(Base):
     )
     daily_predictions: Mapped[list["ForecastDaily"]] = relationship(
         back_populates="forecast_run", cascade="all, delete-orphan"
+    )
+    investment_estimates: Mapped[list["InvestmentEstimate"]] = relationship(
+        back_populates="forecast_run", cascade="all, delete-orphan"
+    )
+
+
+class InvestmentEstimate(Base):
+    """ผลประเมินความคุ้มทุนที่ผูกกลับไปยังรอบพยากรณ์ต้นทางได้"""
+
+    __tablename__ = "investment_estimates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    forecast_run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("forecast_runs.id"), nullable=True, index=True
+    )
+    province_code: Mapped[str] = mapped_column(String(2), nullable=False)
+    system_capacity_kwp: Mapped[float] = mapped_column(Float, nullable=False)
+    installation_cost_thb: Mapped[float] = mapped_column(Float, nullable=False)
+    monthly_electricity_bill_thb: Mapped[float] = mapped_column(Float, nullable=False)
+    electricity_rate_thb_per_kwh: Mapped[float] = mapped_column(Float, nullable=False)
+    self_consumption_pct: Mapped[float] = mapped_column(Float, nullable=False)
+    roof_shading_pct: Mapped[float] = mapped_column(Float, nullable=False)
+    roof_orientation: Mapped[str] = mapped_column(String(20), nullable=False)
+    model_name: Mapped[str] = mapped_column(String(50), nullable=False)
+    model_version: Mapped[str] = mapped_column(String(120), nullable=False)
+    annual_generation_kwh: Mapped[float] = mapped_column(Float, nullable=False)
+    annual_savings_thb: Mapped[float] = mapped_column(Float, nullable=False)
+    payback_years: Mapped[float] = mapped_column(Float, nullable=False)
+    worthwhile_probability: Mapped[float] = mapped_column(Float, nullable=False)
+    is_worthwhile: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    disclaimer: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    forecast_run: Mapped[ForecastRun | None] = relationship(
+        back_populates="investment_estimates"
     )
 
 

@@ -30,6 +30,12 @@ function formatNumber(value) {
     : '-'
 }
 
+function formatMoney(value) {
+  return Number.isFinite(value)
+    ? `${value.toLocaleString('th-TH', { maximumFractionDigits: 0 })} บาท`
+    : '-'
+}
+
 function peakKwOf(hourly) {
   const peak = (hourly ?? []).reduce(
     (best, row) => (best === null || row.power_kw > best.power_kw ? row : best),
@@ -140,8 +146,8 @@ export default function History() {
     <>
       <div className="page-header">
         <div>
-          <h1>ประวัติการพยากรณ์</h1>
-          <p className="page-sub">ค้นหาและเปิดรายละเอียดผลพยากรณ์ที่ผ่านมา</p>
+          <h1>ประวัติพยากรณ์และความคุ้มทุน</h1>
+          <p className="page-sub">เปิดดูผลผลิตไฟฟ้าและผลประเมินการลงทุนที่ทำต่อจากรอบเดียวกัน</p>
         </div>
         <span className="page-header-meta">
           {total !== null ? `${total} รายการ` : `${PAGE_SIZE} รายการต่อหน้า`}
@@ -229,6 +235,7 @@ export default function History() {
                   <th scope="col">วันที่พยากรณ์</th>
                   <th scope="col">จังหวัด</th>
                   <th scope="col">กำลังติดตั้ง (kWp)</th>
+                  <th scope="col">ความคุ้มทุน</th>
                   <th scope="col">โมเดล</th>
                 </tr>
               </thead>
@@ -259,6 +266,13 @@ export default function History() {
                     <td>{item.province ?? '-'}</td>
                     <td>{formatNumber(item.system_capacity_kwp)}</td>
                     <td>
+                      <span className={`history-investment-status${item.has_investment ? ' is-complete' : ''}`}>
+                        {item.has_investment
+                          ? `ประเมินแล้ว ${item.investment_count ?? 1} ครั้ง`
+                          : 'ยังไม่ประเมิน'}
+                      </span>
+                    </td>
+                    <td>
                       <span
                         className="model-label"
                         title={item.model_version ?? undefined}
@@ -270,7 +284,7 @@ export default function History() {
                 ))}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="empty-cell">
+                    <td colSpan={5} className="empty-cell">
                       ไม่พบรายการที่ตรงกับเงื่อนไข
                     </td>
                   </tr>
@@ -365,6 +379,38 @@ export default function History() {
                         {friendlyModelName(detail.model_version)}
                       </strong>
                     </div>
+
+                    <section className="history-investment-block">
+                      <div className="history-investment-head">
+                        <div>
+                          <span className="eyebrow">ประวัติที่เชื่อมกับรอบนี้</span>
+                          <h3>ผลประเมินความคุ้มทุน</h3>
+                        </div>
+                        <span className="badge">{detail.investments?.length ?? 0} ครั้ง</span>
+                      </div>
+                      {detail.investments?.length > 0 ? (
+                        <div className="history-investment-list">
+                          {detail.investments.map((estimate, index) => (
+                            <article key={estimate.investment_id} className="history-investment-card">
+                              <div className="history-investment-card-head">
+                                <strong>การประเมิน #{detail.investments.length - index}</strong>
+                                <time>{formatDateTime(estimate.created_at)}</time>
+                              </div>
+                              <div className="history-investment-values">
+                                <span><small>ราคาติดตั้ง</small><strong>{formatMoney(estimate.installation_cost_thb)}</strong></span>
+                                <span><small>ค่าไฟ/เดือน</small><strong>{formatMoney(estimate.monthly_electricity_bill_thb)}</strong></span>
+                                <span><small>ประหยัด/ปี</small><strong>{formatMoney(estimate.annual_savings_thb)}</strong></span>
+                                <span><small>คืนทุน</small><strong>{formatNumber(estimate.payback_years)} ปี</strong></span>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="state-empty history-investment-empty">
+                          รอบนี้ยังไม่ได้ประเมินความคุ้มทุนต่อ
+                        </p>
+                      )}
+                    </section>
 
                     <div className="detail-note">
                       <DisclaimerNote text={detail.disclaimer} />

@@ -7,6 +7,7 @@
 """
 
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -22,10 +23,21 @@ logger = logging.getLogger("backend")
 logging.basicConfig(level=logging.INFO)
 
 # Origins ของ frontend (React + Vite dev server) — browser ยิงข้าม origin ตรงเข้า backend
-FRONTEND_ORIGINS = [
+DEFAULT_FRONTEND_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
+
+
+def _frontend_origins() -> list[str]:
+    """Return local origins plus optional comma-separated production origins."""
+    configured = os.environ.get("FRONTEND_ORIGINS", "")
+    production_origins = [
+        origin.strip().rstrip("/")
+        for origin in configured.split(",")
+        if origin.strip()
+    ]
+    return list(dict.fromkeys([*DEFAULT_FRONTEND_ORIGINS, *production_origins]))
 
 
 @asynccontextmanager
@@ -69,7 +81,7 @@ app = FastAPI(
 # อนุญาต frontend dev server (Vite) เรียก API ข้าม origin
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=FRONTEND_ORIGINS,
+    allow_origins=_frontend_origins(),
     allow_methods=["*"],
     allow_headers=["*"],
 )

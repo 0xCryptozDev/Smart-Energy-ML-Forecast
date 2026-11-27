@@ -27,6 +27,8 @@ export default function SolarCapacityInput({
   min = 1,
   max = 6,
   disabled = false,
+  locked = false,
+  invalid = false,
   idPrefix = 'solar-capacity',
 }) {
   const [panelWatt, setPanelWatt] = useState(500)
@@ -61,11 +63,11 @@ export default function SolarCapacityInput({
       <div className="capacity-picker-head">
         <div>
           <span className="eyebrow"><b>2</b> ขนาดระบบที่ใช้พยากรณ์</span>
-          <h2 id={`${idPrefix}-title`}>กรอกกำลังแผงโซลาร์รวม (DC)</h2>
+          <h2 id={`${idPrefix}-title`}>กรอกกำลังแผงโซลาร์รวม (DC) <span className="required-mark" aria-hidden="true">*</span></h2>
           <p>ดูคำว่า “PV capacity”, “DC size” หรือ “กำลังแผงรวม” ในใบเสนอราคา แผงบ้านรุ่นใหม่มักอยู่ราว 450–550 W ต่อแผง</p>
         </div>
         <div className="capacity-main-field">
-          <label htmlFor={`${idPrefix}-kwp`}>ขนาดระบบ</label>
+          <label htmlFor={`${idPrefix}-kwp`}>ขนาดระบบ <span className="required-mark" aria-hidden="true">*</span></label>
           <span className="capacity-value-control">
             <input
               id={`${idPrefix}-kwp`}
@@ -75,13 +77,19 @@ export default function SolarCapacityInput({
               step="0.01"
               value={value}
               onChange={(event) => onChange(event.target.value)}
-              disabled={disabled}
+              disabled={disabled || locked}
               required
-              aria-describedby={`${idPrefix}-range`}
+              aria-describedby={`${idPrefix}-range${invalid ? ` ${idPrefix}-error` : ''}`}
+              aria-invalid={invalid || undefined}
             />
             <strong>kWp</strong>
           </span>
           <small id={`${idPrefix}-range`}>โมเดลรองรับ {min}–{max} kWp</small>
+          {invalid && (
+            <small className="field-error" id={`${idPrefix}-error`} role="alert">
+              ขนาดระบบต้องอยู่ระหว่าง {min}–{max} kWp
+            </small>
+          )}
         </div>
       </div>
 
@@ -92,7 +100,7 @@ export default function SolarCapacityInput({
             key={preset.kwp}
             className={Number(value) === preset.kwp ? 'is-active' : undefined}
             onClick={() => selectPreset(preset)}
-            disabled={disabled}
+            disabled={disabled || locked}
           >
             {preset.popular && <em>นิยม</em>}
             <strong>{preset.kwp} kWp</strong>
@@ -115,7 +123,7 @@ export default function SolarCapacityInput({
                 step="1"
                 value={panelCount}
                 onChange={(event) => updateFromPanels(Number(event.target.value))}
-                disabled={disabled}
+                disabled={disabled || locked}
               />
             </span>
             <small className="field-hint">นับจากแบบติดตั้งหรือใบเสนอราคา</small>
@@ -130,7 +138,7 @@ export default function SolarCapacityInput({
                   setPanelWatt(nextWatt)
                   updateFromPanels(panelCount, nextWatt)
                 }}
-                disabled={disabled}
+                disabled={disabled || locked}
               >
                 {PANEL_WATT_OPTIONS.map((watt) => <option key={watt} value={watt}>{watt} W</option>)}
               </select>
